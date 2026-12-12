@@ -21,6 +21,13 @@ const me = () => ctx.me();
 const myRank = () => (me().status === 'active' ? ctx.rank(me().level) : 0);
 const onTeam = (teamId) => db.team_members.some((m) => m.team_id === teamId && m.profile_id === me().id);
 const find = (table, id) => db[table].find((r) => r.id === id);
+// The Embassy's login is read-only and sees team work too, as in the database.
+const observer = () => me().status === 'active' && me().level === 'embassy';
+const READ_ONLY = 'This account is read-only: it can look at everything it is shown, but cannot change anything.';
+const SECTION = { posts: 'notices', discussions: 'discussions', decisions: 'decisions', votes: 'decisions', requests: 'approvals', request_actions: 'approvals',
+  meetings: 'meetings', meeting_actions: 'meetings', forms: 'forms', form_responses: 'forms', form_respondents: 'forms', documents: 'documents', document_versions: 'documents',
+  events: 'calendar', event_rsvps: 'calendar', programs: 'programs', program_items: 'programs', program_resources: 'programs', milestones: 'milestones',
+  finance_entries: 'finance', sns_channels: 'social', sns_posts: 'social', groups: 'groups', mous: 'mous', org_positions: 'orgchart', voc_items: 'voc', voc_support: 'voc' };
 
 // Moves every date in the sample forward so that "next week" stays next week.
 function shift(value, days) {
@@ -64,10 +71,10 @@ export function refreshSelf() {
 // ---------------------------------------------------------------------------
 const ENTITY_TABLE = { discussion: 'discussions', decision: 'decisions', request: 'requests', event: 'events', milestone: 'milestones', meeting: 'meetings', document: 'documents', program: 'programs' };
 function scoped(r) {
-  return myRank() >= 10 && (r.created_by === me().id || myRank() >= 90 || (myRank() >= (r.min_rank || 0) && (!r.team_id || onTeam(r.team_id))));
+  return myRank() >= 10 && (r.created_by === me().id || myRank() >= 90 || (myRank() >= (r.min_rank || 0) && (!r.team_id || onTeam(r.team_id))) || (observer() && (r.min_rank || 0) <= 80));
 }
 function seesRequest(r) {
-  return myRank() >= 10 && (r.created_by === me().id || myRank() >= 60 || (r.steps || []).some((s) => s.level === me().level));
+  return myRank() >= 10 && (r.created_by === me().id || myRank() >= 60 || observer() || (r.steps || []).some((s) => s.level === me().level));
 }
 const managesForm = (f) => f.created_by === me().id || f.owner_id === me().id || myRank() >= 90;
 function visible(table, r) {
@@ -75,6 +82,7 @@ function visible(table, r) {
   const rank = myRank();
   if (table === 'profiles') return r.id === me().id || (rank >= 10 && r.status === 'active') || rank >= 90;
   if (rank < 10) return false;
+  if (SECTION[table] && ctx.sectionOpen && !ctx.sectionOpen(SECTION[table])) return false;
   switch (table) {
     case 'discussions': case 'decisions': case 'milestones': return scoped(r);
     case 'posts': return r.status === 'published' || mine || rank >= 60;
@@ -151,6 +159,7 @@ class Query {
   matches() { return db[this.table].filter((r) => visible(this.table, r) && this.tests.every((t) => t(r))); }
   run() {
     if (!db) fail('The sample data is not loaded.');
+    if (this.op && this.op !== 'select' && observer() && this.table !== 'profiles') fail(READ_ONLY);
     if (!db[this.table]) db[this.table] = [];
     let rows;
     if (this.op === 'insert') {
@@ -246,7 +255,7 @@ const RPC = {
     const step = r.steps[r.current_step];
     let override = false;
     if (!(step.level === me().level || (step.level === 'admin' && myRank() >= 90))) {
-      if (myRank() >= 100) override = true; else fail(`This step is waiting for: ${ctx.levelLabel(step.level)}`);
+      if (ctx.adminCan('override')) override = true; else fail(`This step is waiting for: ${ctx.levelLabel(step.level)}`);
     }
     if (r.created_by === me().id && myRank() < 100) fail('You cannot approve your own request.');
     if (p_action === 'reject') {
@@ -295,7 +304,7 @@ const RPC = {
   },
   close_decision({ p_decision, p_outcome, p_cancel = false }) {
     const d = find('decisions', p_decision) || fail('Decision not found.');
-    if (!(d.created_by === me().id || myRank() >= 90)) fail('Only the person who opened this decision, or an admin, can close it.');
+    if (!(d.created_by === me().id || ctx.adminCan('decisions'))) fail('Only the person who opened this decision, or an admin, can close it.');
     if (d.status !== 'open') fail('This decision is already closed.');
     d.status = p_cancel ? 'cancelled' : 'closed';
     if (String(p_outcome || '').trim()) d.outcome = p_outcome.trim();
@@ -317,7 +326,7 @@ const RPC = {
     return null;
   },
   set_member_level({ p_member, p_level }) {
-    if (myRank() < 90) fail('Only admins can change levels.');
+    if (!ctx.adminCan('members')) fail('Changing levels is reserved for superadmins.');
     const t = find('profiles', p_member) || fail('Member not found.');
     if (t.is_owner) fail("The owner's level cannot be changed.");
     if (t.id === me().id) fail('You cannot change your own level.');
@@ -328,7 +337,7 @@ const RPC = {
     return null;
   },
   set_member_status({ p_member, p_status }) {
-    if (myRank() < 90) fail('Only admins can approve or suspend members.');
+    if (!ctx.adminCan('members')) fail('Approving and suspending members is reserved for superadmins.');
     const t = find('profiles', p_member) || fail('Member not found.');
     if (t.is_owner) fail('The owner cannot be suspended.');
     if (t.id === me().id) fail('You cannot change your own status.');
@@ -392,7 +401,7 @@ const RPC = {
     return { total: rows.length, fields };
   },
   log_export() {
-    if (myRank() < 90) fail("Only admins can export the organisation's data.");
+    if (!ctx.adminCan('exports')) fail('Exporting data is reserved for superadmins.');
     return null;
   },
   respond_voc({ p_item, p_status, p_response = '' }) {
@@ -410,6 +419,7 @@ export const demo = {
     try {
       if (!db) fail('The sample data is not loaded.');
       if (!RPC[fn]) fail('This action is not available in Demo mode.');
+      if (observer() && !['decision_tally', 'form_results'].includes(fn)) fail(READ_ONLY);
       out = { data: clone(RPC[fn](params)), error: null };
     } catch (e) { out = { data: null, error: { message: e.message } }; }
     return Promise.resolve(out);
