@@ -2,7 +2,7 @@
 // before the page is drawn. Copyright (c) Ayush Patel. All rights reserved.
 (function () {
   var KEY = 'isrk-theme';
-  var THEMES = [['light', 'Light'], ['dark', 'Dark'], ['sand', 'Sand'], ['forest', 'Forest'], ['contrast', 'High contrast'], ['auto', 'Match my device']];
+  var THEMES = [['light', 'Light'], ['sand', 'Sand'], ['forest', 'Forest'], ['dim', 'Dim'], ['dark', 'Dark'], ['contrast', 'High contrast'], ['auto', 'Match my device']];
   var dark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function known(t) { return THEMES.some(function (x) { return x[0] === t; }); }
   function get() { try { var t = localStorage.getItem(KEY); return known(t) ? t : 'light'; } catch (e) { return 'light'; } }
