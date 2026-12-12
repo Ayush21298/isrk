@@ -31,8 +31,8 @@ features:
     title: Private by design
     text: Every member has a level, and the database itself decides what each level can read or change. Every sensitive action is logged.
 levels:
-  - [Owner &amp; Superadmin, "Full control. The owner alone decides who else is a superadmin.", owner]
-  - [Admin, "Approves new members, sets levels, maintains the org chart and registers new request types.", admin]
+  - [Superadmin, "Full control of the portal, including who is an admin."]
+  - [Admin, "Approves new members, sets levels, maintains the org chart and registers new request types."]
   - [President, "Leads the organisation and gives the final approval on most approval lines."]
   - [Vice President, "Deputises for the President and approves events, MoUs and partnerships."]
   - [Executive Secretary, "Runs day-to-day operations and is the first approver on most approval lines."]
@@ -47,29 +47,33 @@ scripts: >-
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow"><span class="tri" aria-hidden="true"></span> Est. May 2019 · India &amp; Korea</p>
-      <h1>One working space for Indian Students &amp; Researchers in Korea</h1>
-      <p class="hero-lead">ISRK is a non-profit, voluntary organisation connecting Indian-origin students and researchers across South Korea. This portal is where its people talk, decide, approve, plan and keep the books.</p>
+      <p class="eyebrow">Indian Students &amp; Researchers in Korea</p>
+      <h1>Where ISRK works together</h1>
+      <p class="hero-lead">ISRK is a non-profit, voluntary organisation connecting Indian-origin students and researchers across South Korea. This portal is where its people discuss, decide, approve, plan and keep the books.</p>
       <p class="hero-actions">
-        <a class="btn btn-accent" href="{{ '/app/' | relative_url }}">Sign in to the portal</a>
-        <a class="btn" href="{{ '/app/#/join' | relative_url }}">Create an account</a>
+        <a class="btn btn-primary btn-lg" href="{{ '/app/' | relative_url }}">Sign in to the portal</a>
+        <a class="btn btn-lg" href="{{ '/app/#/join' | relative_url }}">Create an account</a>
       </p>
       <p class="hero-note">New accounts are approved by an admin before first use.</p>
     </div>
-    <aside class="hero-card" aria-label="Portal owner">
-      <p class="foot-title">Owner &amp; Superadmin</p>
-      <p class="owner-name"><a href="{{ site.support.website }}" rel="noopener">{{ site.support.name }}</a></p>
-      <p>Owns and administers this portal, and appoints its superadmins and admins.</p>
-      <p class="foot-title">Supported by</p>
-      <p><a class="supporter" href="{{ site.supporter.url }}" rel="noopener"><img src="{{ site.supporter.logo | relative_url }}" alt="" width="59" height="30"> {{ site.supporter.name }}</a></p>
-      <p class="foot-title">Support</p>
-      <p><a href="mailto:{{ site.support.email }}">{{ site.support.email }}</a> · <a href="{{ site.support.website }}" rel="noopener">ayushpatel.com</a></p>
-    </aside>
+    <div class="hero-logo">
+      <img src="{{ '/assets/img/isrk-logo.png' | relative_url }}" alt="ISRK: Indian Students and Researchers in Korea" width="720" height="500">
+    </div>
+  </div>
+  <div class="wrap">
+    <dl class="stats">
+      <div><dt>Established</dt><dd>2019</dd></div>
+      <div><dt>Members</dt><dd>5,000+</dd></div>
+      <div><dt>Universities</dt><dd>70+</dd></div>
+      <div><dt>Representatives</dt><dd>100+</dd></div>
+    </dl>
+    <p class="stats-note">Figures as published on <a href="https://isrk.in/" rel="noopener">isrk.in</a>.</p>
   </div>
 </section>
 
-<section class="band" id="public" hidden>
+<section class="band band-tint" id="public" hidden>
   <div class="wrap">
+    <p class="overline">Latest</p>
     <h2>From ISRK</h2>
     <div class="grid grid-2" id="public-feed"></div>
   </div>
@@ -77,6 +81,7 @@ scripts: >-
 
 <section class="band" id="inside">
   <div class="wrap">
+    <p class="overline">The portal</p>
     <h2>What's inside</h2>
     <p class="band-lead">Everything a volunteer organisation needs to run properly, in one place.</p>
     <div class="grid grid-4">
@@ -93,6 +98,7 @@ scripts: >-
 
 <section class="band band-tint" id="approvals">
   <div class="wrap">
+    <p class="overline">How decisions are signed off</p>
     <h2>Approvals that follow a line</h2>
     <p class="band-lead">Each kind of request has a predefined approval line. A request moves one step at a time, nobody approves their own, and the full history stays on record.</p>
     <div class="lines">
@@ -108,17 +114,18 @@ scripts: >-
 
 <section class="band" id="levels">
   <div class="wrap">
+    <p class="overline">Who can do what</p>
     <h2>A level for every member</h2>
     <p class="band-lead">What you can see and do depends on your level. Levels are set by the admins.</p>
     <ol class="levels">
       {%- for l in page.levels %}
-      <li class="{% if l[2] %}is-{{ l[2] }}{% endif %}"><strong>{{ l[0] }}</strong><span>{{ l[1] }}</span></li>
+      <li><strong>{{ l[0] }}</strong><span>{{ l[1] }}</span></li>
       {%- endfor %}
     </ol>
   </div>
 </section>
 
-<section class="band band-tint" id="support">
+<section class="band" id="support">
   <div class="wrap support">
     <div>
       <h2>Support</h2>
