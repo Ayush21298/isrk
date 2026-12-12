@@ -1,7 +1,7 @@
 // ISRK portal — core: data client, session state and UI building blocks.
 // Copyright (c) Ayush Patel. All rights reserved.
 
-import { demo, loadDemo, unloadDemo, demoLoaded, refreshSelf } from './demo.js';
+import { demo, loadDemo, unloadDemo, demoLoaded, refreshSelf, samplePhoto } from './demo.js';
 
 export const cfg = window.ISRK_CONFIG;
 export const configured = Boolean(cfg.apiUrl && cfg.apiKey);
@@ -260,8 +260,12 @@ export const btn = (label, onclick, kind = 'default', iconName) => (readOnly() &
   : h('button', { type: 'button', class: `btn btn-${kind}`, onclick }, iconName ? icon(iconName, 16) : null, label));
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', null, text), action || null);
 // A member's photo, or their initials when they have none (or it fails to load).
-export const photoUrl = (p) => (p && p.photo_at && cfg.apiUrl
-  ? `${cfg.apiUrl}/storage/v1/object/public/avatars/${p.id}.jpg?v=${Date.parse(p.photo_at) || 0}` : null);
+export const photoUrl = (p) => {
+  if (!p) return null;
+  const sample = state.demo && samplePhoto(p.id);   // a picture that ships with the sample organisation
+  if (sample) return `${cfg.base}/assets/img/${sample}`;
+  return p.photo_at && cfg.apiUrl ? `${cfg.apiUrl}/storage/v1/object/public/avatars/${p.id}.jpg?v=${Date.parse(p.photo_at) || 0}` : null;
+};
 export function avatar(name, who, size = '') {
   const el = h('span', { class: `avatar${size ? ` avatar-${size}` : ''}`, 'aria-hidden': 'true' },
     (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''));
@@ -393,7 +397,7 @@ export function page(el, { title, lead, actions, back }, ...body) {
       h('div', null, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null),
       actions && actions.filter(Boolean).length ? h('div', { class: 'page-actions' }, actions) : null),
     ...body.flat(Infinity)].filter(Boolean));
-  document.title = `${typeof title === 'string' ? title : 'ISRK'} · ISRK Portal`;
+  document.title = `${typeof title === 'string' ? title : 'ISRK'} · ISRK Member Portal`;
 }
 export const section = (title, ...body) => h('section', { class: 'block' }, title ? h('h2', null, title) : null, body);
 export const card = (attrs, ...body) => h('article', { class: 'card', ...(attrs || {}) }, body);
