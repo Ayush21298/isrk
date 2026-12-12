@@ -461,6 +461,17 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 .top { justify-content: flex-start; }
 .top-user { margin-left: auto; }
 .home-link { flex: none; }
-@media (max-width: 520px) { .home-link { padding-left: .45rem; padding-right: .45rem; } }
-/* On the narrowest phones the logo in the menu is the way home. */
-@media (max-width: 370px) { .home-link { display: none; } }
+
+/* Phones: each table row becomes a card with the label beside its value. */
+@media (max-width: 700px) {
+  .table-wrap tr { padding: .7rem .9rem; }
+  .table-wrap td[data-label]:not([data-label=""]) { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); gap: .1rem .8rem; align-items: start; padding: .3rem 0; }
+  .table-wrap td[data-label]:not([data-label=""])::before { padding-top: .2rem; line-height: 1.3; }
+  .table-wrap td > .cell { min-width: 0; }
+  .table-wrap td:has(> .cell:empty) { display: none; }
+  .table-wrap td.num { text-align: left; }
+  td select { min-width: 0; width: 100%; }
+  .cell-person { min-width: 0; }
+  .cell-person > div { min-width: 0; }
+  .cell-person strong, .cell-person .cell-sub { display: block; white-space: normal; overflow-wrap: anywhere; }
+}
