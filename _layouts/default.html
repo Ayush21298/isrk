@@ -48,6 +48,7 @@
 {{ content }}
   </main>
   <footer class="site-foot">
+    <div class="tricolour" aria-hidden="true"></div>
     <div class="wrap foot-grid">
       <div>
         <p class="foot-title">Owner</p>
@@ -55,7 +56,10 @@
       </div>
       <div>
         <p class="foot-title">Supported by</p>
-        <p><a class="supporter" href="{{ site.supporter.url }}" rel="noopener"><img src="{{ site.supporter.logo | relative_url }}" alt="" width="59" height="30"> {{ site.supporter.name }}</a></p>
+        <p class="supporter">
+          <img src="{{ site.supporter.logo | relative_url }}" alt="" width="82" height="42">
+          <span><a href="{{ site.supporter.url }}" rel="noopener">{{ site.supporter.name }}</a><br><span class="foot-sub">{{ site.supporter.about }}</span></span>
+        </p>
       </div>
       <div>
         <p class="foot-title">Support</p>
