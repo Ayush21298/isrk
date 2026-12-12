@@ -1,14 +1,19 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — sign-in, page shell, navigation and the dashboard.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar, toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, fmtTime, ago, personName, chooseDemo, dueState, sectionOpen, readOnly } from './core.js';
-import { discussions, decisions } from './views-talk.js';
-import { approvals, loadRequests, waitingForMe } from './views-work.js';
-import { notices, mous, calendar, milestones, finance, social, groups } from './views-ops.js';
-import { orgchart, teams, members, organisations, admin, editProfile } from './views-org.js';
-import { guide, faq, voc } from './views-help.js';
-import { meetings, documents } from './views-records.js';
-import { forms } from './views-forms.js';
-import { programs, deadlines, loadDeadlines, deadlineRow } from './views-programs.js';
+import { cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar, toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, fmtTime, ago, personName, chooseDemo, dueState, sectionOpen, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
+import { discussions, decisions } from './views-talk.js?v={{ site.time | date: "%s" }}';
+import { approvals, loadRequests, waitingForMe } from './views-work.js?v={{ site.time | date: "%s" }}';
+import { notices, mous, calendar, milestones, finance, social, groups } from './views-ops.js?v={{ site.time | date: "%s" }}';
+import { orgchart, teams, members, organisations, admin, editProfile } from './views-org.js?v={{ site.time | date: "%s" }}';
+import { guide, faq, voc } from './views-help.js?v={{ site.time | date: "%s" }}';
+import { meetings, documents } from './views-records.js?v={{ site.time | date: "%s" }}';
+import { forms } from './views-forms.js?v={{ site.time | date: "%s" }}';
+import { programs, deadlines, loadDeadlines, deadlineRow } from './views-programs.js?v={{ site.time | date: "%s" }}';
 
 const root = document.getElementById('app');
 const NAV = [

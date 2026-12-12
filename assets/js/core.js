@@ -1,7 +1,12 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — core: data client, session state and UI building blocks.
 // Copyright (c) Ayush Patel. All rights reserved.
 
-import { demo, loadDemo, unloadDemo, demoLoaded, refreshSelf, samplePhoto } from './demo.js';
+import { demo, loadDemo, unloadDemo, demoLoaded, refreshSelf, samplePhoto } from './demo.js?v={{ site.time | date: "%s" }}';
 
 export const cfg = window.ISRK_CONFIG;
 export const configured = Boolean(cfg.apiUrl && cfg.apiKey);

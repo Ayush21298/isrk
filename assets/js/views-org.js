@@ -1,7 +1,12 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — org chart, teams and sub-teams, members, organisations, admin console.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin, LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast, adminCan, SECTION_LEVELS, saveSectionAccess, saveAdminPower } from './core.js';
-import { exportPanel } from './views-export.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin, LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast, adminCan, SECTION_LEVELS, saveSectionAccess, saveAdminPower } from './core.js?v={{ site.time | date: "%s" }}';
+import { exportPanel } from './views-export.js?v={{ site.time | date: "%s" }}';
 
 // ---------------------------------------------------------------------------
 // Org chart

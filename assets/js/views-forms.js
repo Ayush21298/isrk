@@ -1,7 +1,12 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — forms and surveys: build, share, answer, and read the results.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, clear, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt, modal, toast, go, ago, fmtDateTime, toLocalInput, personName, myRank, isAdmin, peopleOptions, audienceOptions, scopeFields, scopeTags, download, fileSlug, copyLink, dueBadge, icon, readOnly } from './core.js';
-import { toCsv } from './export.js';
+import { sb, q, rpc, state, h, clear, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt, modal, toast, go, ago, fmtDateTime, toLocalInput, personName, myRank, isAdmin, peopleOptions, audienceOptions, scopeFields, scopeTags, download, fileSlug, copyLink, dueBadge, icon, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
+import { toCsv } from './export.js?v={{ site.time | date: "%s" }}';
 
 const KINDS = [['form', 'Form'], ['survey', 'Survey'], ['registration', 'Registration'], ['feedback', 'Feedback'], ['poll', 'Quick poll']];
 const TYPES = [['text', 'Short answer'], ['paragraph', 'Long answer'], ['choice', 'One choice'], ['multi', 'Several choices'], ['dropdown', 'Drop-down list'], ['yesno', 'Yes or no'],

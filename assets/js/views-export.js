@@ -1,7 +1,12 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — data export for admins and superadmins.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, btn, table, attempt, toast, download, printSheet, personName, team, org, levelOf, isAdmin, cfg, icon, fmtDateTime } from './core.js';
-import { toCsv, xlsx, zip, stamp } from './export.js';
+import { sb, q, rpc, state, h, btn, table, attempt, toast, download, printSheet, personName, team, org, levelOf, isAdmin, cfg, icon, fmtDateTime } from './core.js?v={{ site.time | date: "%s" }}';
+import { toCsv, xlsx, zip, stamp } from './export.js?v={{ site.time | date: "%s" }}';
 
 // What can be exported. Each section is one or more tables; `Members` also carries email addresses.
 const SECTIONS = [

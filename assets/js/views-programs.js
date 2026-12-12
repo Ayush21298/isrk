@@ -1,11 +1,16 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — programs (running order, people, material) and the deadlines overview.
 // Copyright (c) Ayush Patel. All rights reserved.
 import {
   sb, q, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt,
   go, fmtDate, fmtDay, fmtTime, fmtDateTime, toLocalInput, isoDay, personName, person, myRank, isAdmin, options, peopleOptions, audienceOptions,
   scopeFields, scopeTags, peopleField, names, printSheet, copyLink, dueBadge, dueState, extLink, safeUrl, icon, avatar,
-} from './core.js';
-import { commentThread } from './views-talk.js';
+} from './core.js?v={{ site.time | date: "%s" }}';
+import { commentThread } from './views-talk.js?v={{ site.time | date: "%s" }}';
 
 const ITEM_KINDS = [['opening', 'Opening'], ['speech', 'Speech'], ['performance', 'Performance'], ['song', 'Song'], ['dance', 'Dance'], ['video', 'Video'], ['ceremony', 'Ceremony'],
   ['award', 'Award'], ['game', 'Game'], ['announcement', 'Announcement'], ['break', 'Break'], ['closing', 'Closing'], ['other', 'Other']];

@@ -1,7 +1,12 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — approvals: requests, approval lines and the request-type registry.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, fmtMoney, personName, myRank, isAdmin, isSuperadmin, levelOf, LEVELS, listBuilder, loadDirectory, lineSummary, icon, modal, adminCan, readOnly } from './core.js';
-import { commentThread } from './views-talk.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, fmtMoney, personName, myRank, isAdmin, isSuperadmin, levelOf, LEVELS, listBuilder, loadDirectory, lineSummary, icon, modal, adminCan, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
+import { commentThread } from './views-talk.js?v={{ site.time | date: "%s" }}';
 
 const ENTITY = {
   post: ['Post', 'notices'], mou: ['MoU', 'mous'], event: ['Event', 'calendar'],

@@ -1,8 +1,13 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — notices, MoUs, calendar and events, milestones, finance, social media, groups.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDay, fmtTime, fmtDateTime, fmtMoney, isoDay, toLocalInput, personName, team, org, myRank, isAdmin, options, peopleOptions, audienceOptions, audienceLabel, myTeams, submitForApproval, workflowByKey, lineSummary, extLink, safeUrl, icon, readOnly } from './core.js';
-import { commentThread } from './views-talk.js';
-import { loadDeadlines } from './views-programs.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDay, fmtTime, fmtDateTime, fmtMoney, isoDay, toLocalInput, personName, team, org, myRank, isAdmin, options, peopleOptions, audienceOptions, audienceLabel, myTeams, submitForApproval, workflowByKey, lineSummary, extLink, safeUrl, icon, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
+import { commentThread } from './views-talk.js?v={{ site.time | date: "%s" }}';
+import { loadDeadlines } from './views-programs.js?v={{ site.time | date: "%s" }}';
 
 const memberships = () => q(sb.from('team_members').select('team_id,profile_id').eq('profile_id', state.me.id));
 const editable = (r) => ['draft', 'rejected'].includes(r.status) && (r.created_by === state.me.id || isAdmin());

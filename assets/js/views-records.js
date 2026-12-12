@@ -1,11 +1,16 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — meetings (agenda, minutes, action items) and shared documents.
 // Copyright (c) Ayush Patel. All rights reserved.
 import {
   sb, q, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt, modal, toast,
   go, ago, fmtDate, fmtDateTime, toLocalInput, personName, team, myRank, isAdmin, options, peopleOptions, audienceOptions, audienceLabel,
   scopeFields, scopeTags, peopleField, names, download, fileSlug, printSheet, copyLink, dueBadge, extLink, safeUrl, icon, FORMAT_HINT,
-} from './core.js';
-import { commentThread } from './views-talk.js';
+} from './core.js?v={{ site.time | date: "%s" }}';
+import { commentThread } from './views-talk.js?v={{ site.time | date: "%s" }}';
 
 // ---------------------------------------------------------------------------
 // Meetings and minutes

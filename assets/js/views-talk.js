@@ -1,6 +1,11 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK portal — discussions, decisions and votes, and the shared comment thread.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, avatar, tabs, formModal, confirmAction, attempt, go, ago, fmtDateTime, personName, team, myRank, isAdmin, audienceLabel, audienceOptions, options, myTeams, toLocalInput, listBuilder, clear, icon, adminCan, readOnly } from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, avatar, tabs, formModal, confirmAction, attempt, go, ago, fmtDateTime, personName, team, myRank, isAdmin, audienceLabel, audienceOptions, options, myTeams, toLocalInput, listBuilder, clear, icon, adminCan, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
 
 const memberships = () => q(sb.from('team_members').select('team_id,profile_id').eq('profile_id', state.me.id));
 

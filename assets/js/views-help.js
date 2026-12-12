@@ -1,6 +1,11 @@
+---
+# Jekyll stamps the build time on the imports below, so a browser never runs a mix of old and new files.
+layout: null
+sitemap: false
+---
 // ISRK Member Portal — help: usage guide, FAQ and the VOC corner.
 // Copyright (c) Ayush Patel. All rights reserved.
-import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, icon, paragraphs, formModal, confirmAction, attempt, go, ago, fmtDate, personName, myRank, cfg, readOnly } from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, icon, paragraphs, formModal, confirmAction, attempt, go, ago, fmtDate, personName, myRank, cfg, readOnly } from './core.js?v={{ site.time | date: "%s" }}';
 
 const link = (href, text) => h('a', { href }, text);
 const mail = () => h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email);
