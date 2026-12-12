@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>Confirm your email address</title>
+</head>
+<body style="margin:0;padding:0;background-color:#e4e8ee;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">One step left: confirm that this address is yours.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e4e8ee" style="background-color:#e4e8ee;">
+    <tr><td align="center" style="padding:28px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+        <tr><td style="border-radius:12px 12px 0 0;overflow:hidden;font-size:0;line-height:0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td width="33.33%" height="5" bgcolor="#f39931" style="height:5px;font-size:0;line-height:0;border-radius:12px 0 0 0;">&nbsp;</td>
+              <td width="33.34%" height="5" bgcolor="#ffffff" style="height:5px;font-size:0;line-height:0;">&nbsp;</td>
+              <td width="33.33%" height="5" bgcolor="#2a7d2e" style="height:5px;font-size:0;line-height:0;border-radius:0 12px 0 0;">&nbsp;</td>
+            </tr>
+          </table>
+        </td></tr>
+        <tr><td bgcolor="#f7f8fa" style="padding:24px 32px 20px;border-left:1px solid #d5dbe4;border-right:1px solid #d5dbe4;border-bottom:1px solid #d5dbe4;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td style="padding-right:12px;"><a href="https://ayushpatel.com/isrk/" target="_blank" style="text-decoration:none;"><img src="https://ayushpatel.com/isrk/assets/img/isrk-mark.png" width="94" height="40" alt="ISRK" style="display:block;border:0;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:22px;font-weight:700;color:#1c3e73;"></a></td>
+              <td style="padding-left:12px;border-left:1px solid #b4bfce;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#525c6c;">Member Portal</td>
+            </tr>
+          </table>
+        </td></tr>
+        <tr><td bgcolor="#f7f8fa" style="padding:32px 32px 28px;border-left:1px solid #d5dbe4;border-right:1px solid #d5dbe4;">
+              <h1 style="margin:0 0 16px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.3px;color:#142d55;">Confirm your email address</h1>
+              <p style="margin:0 0 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#1e2735;">Welcome, and thank you for creating an account on the ISRK Member Portal.</p>
+              <p style="margin:0 0 14px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;line-height:1.6;color:#1e2735;">Confirm that <strong>{{ .Email }}</strong> is your address to finish signing up.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 8px;">
+                <tr><td align="center" bgcolor="#1c3e73" style="border-radius:8px;">
+                  <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:16px;font-weight:600;line-height:1.2;color:#f7f9fc;text-decoration:none;border-radius:8px;">Confirm my email</a>
+                </td></tr>
+              </table>
+              <p style="margin:0 0 24px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.5;color:#525c6c;">This link works for one hour and can be used once.</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+                <tr><td bgcolor="#d9e3f2" style="padding:14px 16px;border-left:3px solid #1c3e73;border-radius:6px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.55;color:#1e2735;"><strong style="color:#142d55;">What happens next.</strong> An admin reviews every new account. You can use the portal as soon as yours is approved.</td></tr>
+              </table>
+              <p style="margin:0 0 20px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:14px;line-height:1.55;color:#525c6c;">If you did not create this account, you can ignore this email and nothing will happen.</p>
+              <p style="margin:0;padding-top:20px;border-top:1px solid #d5dbe4;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.55;color:#525c6c;">Button not working? Copy this address into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#1c3e73;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+        </td></tr>
+        <tr><td bgcolor="#12284a" style="padding:22px 32px;border-radius:0 0 12px 12px;font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;font-size:13px;line-height:1.6;color:#c5cee0;">
+          <strong style="color:#f2f4f7;">Indian Students &amp; Researchers in Korea</strong><br>
+          Questions? Write to <a href="mailto:isrk@ayushpatel.com" style="color:#f2f4f7;">isrk@ayushpatel.com</a><br>
+          Supported by <a href="https://www.iitalumkorea.org/" target="_blank" style="color:#f2f4f7;">IITAAK</a>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #2c4468;font-size:12px;color:#a9b5cf;">&copy; Ayush Patel. All rights reserved. You are receiving this because this address was used on the <a href="https://ayushpatel.com/isrk/" target="_blank" style="color:#a9b5cf;">ISRK Member Portal</a>.</div>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
