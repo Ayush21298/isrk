@@ -73,17 +73,17 @@ async function run(format, picked) {
   const names = [...new Set(sections.flatMap(([, , , tables]) => tables))];
   const all = {};
   for (const name of names) all[name] = await loadTable(name);
-  const info = { source: state.demo ? 'ISRK Portal (Demo sample data)' : 'ISRK Portal', exported_at: new Date().toISOString(), exported_by: state.me.full_name, sections: sections.map(([, label]) => label) };
+  const info = { source: state.demo ? 'ISRK Member Portal (Demo sample data)' : 'ISRK Member Portal', exported_at: new Date().toISOString(), exported_by: state.me.full_name, sections: sections.map(([, label]) => label) };
   const base = `isrk-export-${stamp()}${state.demo ? '-demo' : ''}`;
   const sheets = names.map((n) => sheet(n, all[n], all));
-  const about = { name: 'About', rows: [['ISRK Portal export', ''], ['Source', info.source], ['Exported', fmtDateTime(info.exported_at)], ['Exported by', info.exported_by], ['Sections', info.sections.join(', ')],
+  const about = { name: 'About', rows: [['ISRK Member Portal export', ''], ['Source', info.source], ['Exported', fmtDateTime(info.exported_at)], ['Exported by', info.exported_by], ['Sections', info.sections.join(', ')],
     ['Rows', sheets.reduce((n, s) => n + s.rows.length - 1, 0)], ['Note', 'This file contains personal data of ISRK members. Store and share it with care.']] };
   if (format === 'xlsx') download(`${base}.xlsx`, xlsx([about, ...sheets]));
   else if (format === 'csv') download(`${base}.zip`, zip([['about.csv', toCsv(about.rows)], ...sheets.map((s, i) => [`${String(i + 1).padStart(2, '0')}-${names[i].replace(/_/g, '-')}.csv`, toCsv(s.rows)])]));
   else if (format === 'json') download(`${base}.json`, JSON.stringify({ ...info, people: Object.fromEntries([...state.people.values()].map((p) => [p.id, p.full_name])), tables: all }, null, 2), 'application/json');
   else {
     const short = (v) => { const s = v === null || v === undefined ? '' : String(v); return s.length > 90 ? `${s.slice(0, 88)}…` : s; };
-    printSheet('ISRK Portal: data export', h('p', null, `${info.source} · exported ${fmtDateTime(info.exported_at)} by ${info.exported_by}`),
+    printSheet('ISRK Member Portal: data export', h('p', null, `${info.source} · exported ${fmtDateTime(info.exported_at)} by ${info.exported_by}`),
       sheets.map((s) => { const [head, ...rows] = s.rows; const keep = head.map((c, i) => i).filter((i) => !['Created at', 'Updated at', 'Sort', 'Request', 'Entity'].includes(head[i])).slice(0, 8);
         return [h('h2', null, `${s.name} (${rows.length})`), rows.length ? table(keep.map((i) => ({ label: head[i], cell: (r) => short(r[i]) })), rows) : h('p', null, 'No records.')]; }));
   }
