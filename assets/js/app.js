@@ -127,7 +127,7 @@ function shell() {
         h('p', { class: 'foot-row' },
           h('span', null, h('span', { class: 'foot-key' }, 'Owner & Superadmin'), h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.name)),
           h('span', null, h('span', { class: 'foot-key' }, 'Supported by'), h('a', { class: 'supporter', href: cfg.supporter.url, target: '_blank', rel: 'noopener' },
-            h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 47, height: 24 }), cfg.supporter.name)),
+            h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 51, height: 26 }), cfg.supporter.name)),
           h('span', null, h('span', { class: 'foot-key' }, 'Support'), h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email), ' · ',
             h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.website.replace(/^https?:\/\/|\/$/g, '')))),
         h('p', null, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`))));
