@@ -50,11 +50,16 @@ scripts: >-
       <p class="eyebrow">Indian Students &amp; Researchers in Korea</p>
       <h1>Where ISRK works together</h1>
       <p class="hero-lead">ISRK is a non-profit, voluntary organisation connecting Indian-origin students and researchers across South Korea. This portal is where its people discuss, decide, approve, plan and keep the books.</p>
-      <p class="hero-actions">
+      <p class="hero-actions when-out">
         <a class="btn btn-primary btn-lg" href="{{ '/app/' | relative_url }}">Sign in to the portal</a>
         <a class="btn btn-lg" href="{{ '/app/#/join' | relative_url }}">Create an account</a>
       </p>
-      <p class="hero-note">New accounts are approved by an admin before first use.</p>
+      <p class="hero-note when-out">New accounts are approved by an admin before first use.</p>
+      <p class="hero-actions when-in">
+        <a class="btn btn-primary btn-lg" href="{{ '/app/#/dashboard' | relative_url }}">Open your dashboard</a>
+        <button class="btn btn-lg" type="button" data-sign-out>Sign out</button>
+      </p>
+      <p class="hero-note when-in">Welcome back<span data-session-name></span>. You are signed in on this device.</p>
     </div>
     <div class="hero-logo">
       <img src="{{ '/assets/img/isrk-logo.png' | relative_url }}" alt="ISRK: Indian Students and Researchers in Korea" width="720" height="500">
