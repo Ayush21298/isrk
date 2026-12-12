@@ -23,8 +23,8 @@ lang: en
 # The hosted database and login service (Supabase). Both values are public by
 # design: what each person can read or change is enforced by the database
 # itself. While they are empty the portal shows a "being set up" notice.
-supabase_url: ""
-supabase_key: ""
+supabase_url: "https://iibvmrkoudimydzeaxac.supabase.co"
+supabase_key: "sb_publishable_DPz1rQhBga6FviILhP56Qw_wBOEHfZc"
 portal_env: production
 
 support:
