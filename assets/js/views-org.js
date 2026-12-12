@@ -44,8 +44,8 @@ export async function orgchart(el) {
     const name = holder(p);
     const member = p.holder_profile_id ? person(p.holder_profile_id) : null;
     return h('div', { class: `org-node${name ? '' : ' is-vacant'}` }, member ? avatar(member.full_name, member, 'lg') : null,
-      h('span', { class: 'org-title' }, p.title), h('strong', { class: 'org-holder' }, name || 'Vacant'),
-      p.note ? h('span', { class: 'org-note' }, p.note) : null, tools(p));
+      h('div', { class: 'org-text' }, h('span', { class: 'org-title' }, p.title), h('strong', { class: 'org-holder' }, name || 'Vacant'),
+        p.note ? h('span', { class: 'org-note' }, p.note) : null), tools(p));
   };
   const of = (tier) => rows.filter((r) => r.tier === tier);
   const board = of('board');
