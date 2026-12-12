@@ -3,7 +3,7 @@
 // Copyright (c) Ayush Patel. All rights reserved.
 //
 //   node scripts/setup.mjs --local --demo     local preview: accounts + sample data
-//   node scripts/setup.mjs                    hosted project: owner + test account only
+//   node scripts/setup.mjs                    hosted project: owner + the two test accounts only
 //
 // For a hosted project set ISRK_API_URL, ISRK_PUBLIC_KEY and ISRK_SERVICE_KEY
 // in the environment. The service key is a secret: never commit it.
@@ -54,10 +54,12 @@ const secret = (n) => randomBytes(n).toString('base64url');
 const ACCOUNTS = [
   { key: 'owner', email: process.env.ISRK_OWNER_EMAIL || 'contact@ayushpatel.com', name: 'Ayush Patel',
     level: 'superadmin', owner: true, affiliation: 'Owner & Superadmin', city: 'Seoul' },
-  // Shared walkthrough account. Admin level so every screen can be opened;
-  // lower it (or suspend it) before real members join.
-  { key: 'test', email: process.env.ISRK_TEST_EMAIL || 'isrk.test@ayushpatel.com', name: 'ISRK Test User',
+  // Two shared walkthrough accounts: one sees the portal as an admin, the
+  // other as an ordinary member. Suspend both before real members join.
+  { key: 'testadmin', email: process.env.ISRK_TEST_ADMIN_EMAIL || 'isrk.testadmin@ayushpatel.com', name: 'ISRK Test Admin',
     level: 'admin', affiliation: 'Shared test account', city: 'Seoul', short: true },
+  { key: 'testuser', email: process.env.ISRK_TEST_USER_EMAIL || 'isrk.testuser@ayushpatel.com', name: 'ISRK Test User',
+    level: 'member', affiliation: 'Shared test account', city: 'Seoul', short: true },
 ];
 const DEMO_ACCOUNTS = [
   ['president', 'president', 'Demo President'],
@@ -142,8 +144,8 @@ async function seedDemo() {
     console.log('Sample data already present; skipped.');
     return;
   }
-  const [test, president, vp, es, rep, embassy, member] = await Promise.all(
-    ['test', 'president', 'vp', 'es', 'rep', 'embassy', 'member'].map((k) => signIn(accounts[k])));
+  const [test, tester, president, vp, es, rep, embassy, member] = await Promise.all(
+    ['testadmin', 'testuser', 'president', 'vp', 'es', 'rep', 'embassy', 'member'].map((k) => signIn(accounts[k])));
   const workflows = Object.fromEntries((await owner.get('workflows?select=id,key&key=not.is.null')).map((w) => [w.key, w.id]));
   const day = 86400000;
   const at = (days, h = 18, m = 0) => {   // a time `days` from today, in Korea Standard Time
@@ -195,6 +197,8 @@ async function seedDemo() {
   await vp.add('team_members', { team_id: careers.id, profile_id: rep.id, role: 'member' });
   await es.add('team_members', { team_id: outreach.id, profile_id: test.id, role: 'lead' });
   await test.add('team_members', { team_id: culture.id, profile_id: test.id, role: 'member' });
+  await tester.add('team_members', { team_id: culture.id, profile_id: tester.id, role: 'member' });
+  await rep.add('team_members', { team_id: republic.id, profile_id: tester.id, role: 'member' });
 
   // Discussions.
   const d1 = await rep.add('discussions', { title: 'Airport pickup volunteers for the spring intake', body: 'New students start arriving in late February. Can each city name two volunteers and a backup? Please reply with your city and the dates you can cover.' });
@@ -225,6 +229,7 @@ async function seedDemo() {
   await approve(await submit(es, 'post', p2.title, p2.id), owner, president);
   const p3 = await member.add('posts', { title: 'Scholarship information session for master\'s students', body: 'A one-hour online session on scholarships open to current master\'s students, with time for questions.', audience: 'public' });
   await approve(await submit(member, 'post', p3.title, p3.id, 'Please publish before the application window opens.'), es);
+  await tester.add('posts', { title: 'Draft: tips for your first week in Korea', body: 'Things I wish I had known: transport card, alien registration, and where to find Indian groceries.', audience: 'members' });
   await test.add('posts', { title: 'Draft: welcome note for new representatives', body: 'A short welcome and the three things every new representative should do in their first week.', audience: 'members' });
 
   // Events (approval line: Executive Secretary -> Vice President).
@@ -240,7 +245,7 @@ async function seedDemo() {
   await approve(await submit(rep, 'event', e5.title, e5.id), es, vp);
   await es.rpc('set_event_status', { p_event: e5.id, p_status: 'completed' });
   await test.add('events', { title: 'Draft: research poster evening', description: 'Members present their research posters to each other.', starts_at: at(60, 18, 0), ends_at: at(60, 20, 30), location: 'Daejeon' });
-  for (const [who, event, response] of [[member, e1, 'going'], [test, e1, 'going'], [es, e1, 'going'], [embassy, e1, 'going'], [vp, e1, 'maybe'],
+  for (const [who, event, response] of [[member, e1, 'going'], [test, e1, 'going'], [tester, e1, 'maybe'], [es, e1, 'going'], [embassy, e1, 'going'], [vp, e1, 'maybe'],
     [member, e2, 'going'], [rep, e2, 'going'], [test, e2, 'maybe'], [rep, e3, 'going'], [president, e3, 'going']]) {
     await who.add('event_rsvps', { event_id: event.id, response });
   }
@@ -271,6 +276,7 @@ async function seedDemo() {
   const refusedReq = await submit(member, 'finance', 'Taxi to venue visit', refused.id);
   await es.rpc('act_on_request', { p_request: refusedReq, p_action: 'reject', p_note: 'Please attach the receipt and resubmit.' });
   await money(test, { kind: 'expense', category: 'Printing', amount: 32000, occurred_on: on(-1), description: 'Draft: orientation handouts' });
+  await money(tester, { kind: 'expense', category: 'Travel', amount: 18000, occurred_on: on(-3), description: 'Bus fare, venue visit' }, es);
 
   // Social media: official channels listed on isrk.in.
   const channels = {};
