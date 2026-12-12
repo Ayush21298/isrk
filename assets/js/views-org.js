@@ -3,7 +3,7 @@
 import {
   sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar,
   formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin,
-  LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg,
+  LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast,
 } from './core.js';
 
 // ---------------------------------------------------------------------------
@@ -39,7 +39,9 @@ export async function orgchart(el) {
   const adder = (tier, label) => (isAdmin() ? h('button', { type: 'button', class: 'btn btn-ghost org-add', onclick: () => edit(null, tier) }, icon('plus', 15), label) : null);
   const node = (p) => {
     const name = holder(p);
-    return h('div', { class: `org-node${name ? '' : ' is-vacant'}` }, h('span', { class: 'org-title' }, p.title), h('strong', { class: 'org-holder' }, name || 'Vacant'),
+    const member = p.holder_profile_id ? person(p.holder_profile_id) : null;
+    return h('div', { class: `org-node${name ? '' : ' is-vacant'}` }, member ? avatar(member.full_name, member, 'lg') : null,
+      h('span', { class: 'org-title' }, p.title), h('strong', { class: 'org-holder' }, name || 'Vacant'),
       p.note ? h('span', { class: 'org-note' }, p.note) : null, tools(p));
   };
   const of = (tier) => rows.filter((r) => r.tier === tier);
@@ -49,7 +51,8 @@ export async function orgchart(el) {
       h('div', { class: 'org-row' }, of(tier).length ? of(tier).map(node) : h('p', { class: 'muted' }, 'Nobody listed yet.')), adder(tier, addLabel))];
   const repList = (tier, label, addLabel) => h('div', null, h('h3', null, label),
     of(tier).length ? h('ul', { class: 'org-reps-list' }, of(tier).map((p) => h('li', null, h('span', { class: 'org-area' }, p.title),
-      h('span', { class: holder(p) ? 'org-rep' : 'org-rep muted' }, holder(p) || 'Vacant', p.note ? ` · ${p.note}` : ''), tools(p))))
+      h('span', { class: holder(p) ? 'org-rep' : 'org-rep muted' }, p.holder_profile_id && person(p.holder_profile_id) ? avatar(holder(p), person(p.holder_profile_id), 'sm') : null,
+        holder(p) || 'Vacant', p.note ? ` · ${p.note}` : ''), tools(p))))
       : h('p', { class: 'muted' }, 'Nobody listed yet.'), adder(tier, addLabel));
   page(el, { title: 'Org chart', lead: isAdmin() ? 'Who holds which office. Add, rename or reassign positions as the organisation changes.' : 'Who holds which office.' },
     h('div', { class: 'org' },
@@ -138,7 +141,7 @@ async function teamDetail(el, id, members) {
       async () => { await q(sb.from('teams').delete().eq('id', id)); await loadDirectory(); go('teams'); }), 'danger') : null,
   ] },
   h('div', { class: 'tags' }, t.is_open ? badge('Open to join', 'good') : badge('By invitation', 'muted'), meta(`Started by ${personName(t.created_by)}`, fmtDate(t.created_at))),
-  section(`People (${people.length})`, people.length ? h('ul', { class: 'roster' }, people.map((m) => h('li', null, avatar(personName(m.profile_id)),
+  section(`People (${people.length})`, people.length ? h('ul', { class: 'roster' }, people.map((m) => h('li', null, avatar(personName(m.profile_id), person(m.profile_id)),
     h('div', null, h('strong', null, personName(m.profile_id)), h('small', { class: 'cell-sub' }, (person(m.profile_id) || {}).affiliation || '')),
     m.role === 'lead' ? badge('Lead', 'info') : null,
     manage ? h('div', { class: 'row-actions' },
@@ -159,13 +162,47 @@ async function teamDetail(el, id, members) {
 // ---------------------------------------------------------------------------
 // Members and organisations
 // ---------------------------------------------------------------------------
+// Photo picker: shows the current photo, and uploads or removes it straight away.
+// A member uses it for their own photo; admins use it for anybody's.
+export function photoControl(member, onChange) {
+  const box = h('div', { class: 'photo-control' });
+  const draw = (p, busy) => {
+    const input = h('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: `photo-${p.id}`, 'aria-label': `Choose a photo for ${p.full_name || 'this member'}` });
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      draw(p, true);
+      try { const { blob } = await squarePhoto(file); await change(p, blob, 'Photo updated.'); } catch (e) { toast(e.message, 'bad'); draw(p); }
+    });
+    box.replaceChildren(avatar(p.full_name, p, 'xl'), h('div', { class: 'photo-actions' },
+      h('label', { class: `btn${busy ? ' is-busy' : ''}`, for: input.id }, icon('plus', 15), busy ? 'Uploading…' : p.photo_at ? 'Change photo' : 'Add a photo'), input,
+      p.photo_at && !busy ? btn('Remove photo', async () => { draw(p, true); try { await change(p, null, 'Photo removed.'); } catch (e) { toast(e.message, 'bad'); draw(p); } }, 'ghost') : null,
+      h('small', { class: 'muted' }, 'A square picture of your face works best. It is resized automatically.')));
+  };
+  const change = async (p, blob, done) => {
+    if (state.demo && p.id !== state.me.id) throw new Error('Photos of sample members cannot be changed in Demo mode.');
+    await savePhoto(p.id, blob);
+    await loadMe(); await loadDirectory();
+    toast(done);
+    const fresh = p.id === state.me.id ? state.me : (person(p.id) || { ...p, photo_at: blob ? new Date().toISOString() : null });
+    draw(fresh);
+    if (onChange) onChange(fresh);
+  };
+  draw(member);
+  return box;
+}
+
 export function editProfile(done) {
   const me = state.me;
-  formModal({ title: 'Your profile',
-    fields: [{ name: 'full_name', label: 'Name', required: true, value: me.full_name, autocomplete: 'name' },
+  let photoChanged = false;
+  const dialog = formModal({ title: 'Your profile',
+    fields: [{ name: 'photo', label: 'Photo', type: 'custom', render: () => photoControl(me, () => { photoChanged = true; }), read: () => undefined },
+      { name: 'full_name', label: 'Name', required: true, value: me.full_name, autocomplete: 'name' },
       { name: 'affiliation', label: 'University or organisation', value: me.affiliation }, { name: 'city', label: 'City', value: me.city },
       { name: 'bio', label: 'About you', type: 'textarea', rows: 3, value: me.bio }],
-    onSubmit: async (v) => { await q(sb.from('profiles').update(v).eq('id', me.id)); await loadMe(); await loadDirectory(); done(); } });
+    onSubmit: async ({ photo, ...v }) => { await q(real.from('profiles').update(v).eq('id', me.id)); await loadMe(); await loadDirectory(); photoChanged = false; done(); } });
+  // A photo is saved as soon as it is chosen: show it even when the form is then closed without saving.
+  if (dialog && dialog.addEventListener) dialog.addEventListener('close', () => { if (photoChanged) done(); });
 }
 
 export async function members(el, id, sub) {
@@ -176,7 +213,7 @@ export async function members(el, id, sub) {
   page(el, { title: 'Members', lead: `${all.length} active ${all.length === 1 ? 'member' : 'members'}.`,
     actions: [btn('Edit my profile', () => editProfile(() => members(el, null, sub)), 'default', 'pencil'), isAdmin() ? h('a', { class: 'btn', href: '#/admin' }, 'Manage levels') : null] },
   tabs([['all', 'All'], ...used.map((l) => [l.key, l.label])], filter, (k) => go(`members//${k}`)),
-  h('div', { class: 'grid grid-3' }, shown.map((p) => card({ class: 'card person' }, avatar(p.full_name),
+  h('div', { class: 'grid grid-3' }, shown.map((p) => card({ class: 'card person' }, avatar(p.full_name, p, 'lg'),
     h('div', null, h('h3', null, p.full_name || 'Unnamed member'), h('div', { class: 'tags' }, levelBadge(p)),
       meta(p.affiliation, p.city), p.bio ? h('p', { class: 'muted' }, p.bio) : null)))));
 }
@@ -210,7 +247,19 @@ export async function admin(el, id, sub) {
   const waiting = rows.filter((r) => r.status === 'pending');
   const redraw = async () => { await loadDirectory(); admin(el, null, tab); };
   let body;
-  if (tab === 'log') {
+  if (tab === 'demo') {
+    const s = state.settings;
+    const box = (id, label, hint, checked) => h('label', { class: 'check-row', for: id }, h('input', { id, type: 'checkbox', checked }), h('span', null, h('strong', null, label), h('small', null, hint)));
+    const save = async () => {
+      const visible = document.getElementById('demo-visible').checked, byDefault = document.getElementById('demo-default').checked;
+      if (await attempt(() => saveDemoSettings(visible, byDefault), 'Demo settings saved.')) { await loadDirectory(); go('admin//demo'); window.dispatchEvent(new Event('isrk:reshell')); }
+    };
+    body = [h('p', { class: 'notice' }, icon('shield', 16), ' Demo mode shows a sample organisation instead of real ISRK records, so people can look around safely. Nothing done in Demo mode is saved, and real records are never mixed with the sample.'),
+      card(null, h('div', { class: 'stack' },
+        box('demo-visible', 'Show the Demo switch', 'When this is off, nobody sees the switch and everybody works with real data.', s.demo_visible),
+        box('demo-default', 'Demo is on by default', 'For members who have not chosen yet. Each member can switch it for themselves, and their choice is remembered.', s.demo_default),
+        h('div', null, btn('Save', save, 'primary'))))];
+  } else if (tab === 'log') {
     const log = await q(sb.from('audit_log').select('*').order('at', { ascending: false }).limit(150));
     body = log.length ? table([{ label: 'When', cell: (a) => fmtDateTime(a.at) }, { label: 'Who', cell: (a) => (a.actor ? personName(a.actor) : 'System') },
       { label: 'Action', cell: (a) => `${a.action.replace(/_/g, ' ')} · ${a.entity.replace(/_/g, ' ')}` }, { label: 'What', cell: (a) => a.summary }], log) : empty('Nothing recorded yet.');
@@ -230,17 +279,24 @@ export async function admin(el, id, sub) {
     };
     const list = tab === 'waiting' ? waiting : rows;
     body = list.length ? table([
-      { label: 'Member', cell: (r) => h('div', null, h('strong', null, r.full_name || 'Unnamed'), h('small', { class: 'cell-sub' }, r.email)) },
+      { label: 'Member', cell: (r) => h('div', { class: 'cell-person' }, avatar(r.full_name, person(r.id)), h('div', null, h('strong', null, r.full_name || 'Unnamed'), h('small', { class: 'cell-sub' }, r.email))) },
       { label: 'Affiliation', cell: (r) => [r.affiliation, r.city].filter(Boolean).join(', ') },
       { label: 'Level', cell: levelCell }, { label: 'Status', cell: (r) => statusBadge(r.status === 'pending' ? 'pending' : r.status) }, { label: 'Joined', cell: (r) => fmtDate(r.created_at) },
-      { label: '', cell: (r) => (locked(r) ? '' : h('div', { class: 'row-actions' },
-        r.status !== 'active' ? btn(r.status === 'pending' ? 'Approve' : 'Reinstate', setStatus(r, 'active', `${r.full_name} can now use the portal.`), 'primary') : null,
-        r.status === 'active' ? btn('Suspend', setStatus(r, 'suspended', `${r.full_name} is suspended.`), 'ghost') : null)) },
+      { label: '', cell: (r) => h('div', { class: 'row-actions' },
+        locked(r) || r.status === 'active' ? null : btn(r.status === 'pending' ? 'Approve' : 'Reinstate', setStatus(r, 'active', `${r.full_name} can now use the portal.`), 'primary'),
+        btn('Photo', async () => {
+          // Read the member's current photo state: they may have changed it since this page was loaded.
+          const fresh = state.demo ? person(r.id) : (await q(real.from('profiles').select('id,full_name,photo_at').eq('id', r.id)))[0];
+          let changed = false;
+          const d = modal(`Photo: ${r.full_name || 'member'}`, photoControl(fresh || { id: r.id, full_name: r.full_name, photo_at: null }, () => { changed = true; }));
+          d.addEventListener('close', () => { if (changed) redraw(); });
+        }, 'ghost'),
+        locked(r) || r.status !== 'active' ? null : btn('Suspend', setStatus(r, 'suspended', `${r.full_name} is suspended.`), 'ghost')) },
     ], list) : empty('Nobody is waiting for approval.');
   }
   page(el, { title: 'Admin', lead: state.me.is_owner ? 'You are the owner: you can make anyone a superadmin or an admin.' : isSuperadmin() ? 'You can make members admins, and manage every level below.' : 'You can approve members and manage every level below Admin.',
     actions: [h('a', { class: 'btn', href: '#/approvals//types' }, 'Request types')] },
-  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
+  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['demo', 'Demo mode'], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
   tab === 'members' ? h('p', { class: 'notice' }, icon('shield', 16), ` Owner: ${rows.filter((r) => r.is_owner).map((r) => r.full_name).join(', ') || 'not set'}. Support: `, h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email)) : null,
   body);
 }
