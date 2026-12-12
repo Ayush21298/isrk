@@ -108,7 +108,8 @@ function shell() {
     return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
       visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key, onclick: () => { if (location.hash === `#/${key}`) route(); } }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
   }));
-  const side = h('aside', { class: 'side', id: 'side' }, brand(`${cfg.base}/`, 'ISRK Member Portal home page'), nav, h('div', { class: 'side-foot' }, themePicker()));
+  const side = h('aside', { class: 'side', id: 'side' }, brand(`${cfg.base}/`, 'ISRK Member Portal home page'), nav, h('div', { class: 'side-foot' }, themePicker(),
+    h('button', { type: 'button', class: 'btn side-signout', onclick: () => sb.auth.signOut() }, icon('logout', 16), 'Sign out')));
   const toggle = h('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'side', 'aria-expanded': 'false',
     onclick: () => { const open = document.body.classList.toggle('nav-open'); toggle.setAttribute('aria-expanded', String(open)); } }, icon('menu', 22));
   main = h('main', { class: 'main', id: 'main', tabindex: '-1' });
