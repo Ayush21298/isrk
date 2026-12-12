@@ -3,7 +3,8 @@
 // Copyright (c) Ayush Patel. All rights reserved.
 //
 //   node scripts/setup.mjs --local --demo     local preview: accounts + sample data
-//   node scripts/setup.mjs                    hosted project: owner + the two test accounts only
+//   node scripts/setup.mjs                    hosted project: owner, the two test accounts and the Embassy
+//   node scripts/setup.mjs --only=embassy     create or repair just that account, leaving the others alone
 //
 // For a hosted project set ISRK_API_URL, ISRK_PUBLIC_KEY and ISRK_SERVICE_KEY
 // in the environment. The service key is a secret: never commit it.
@@ -19,6 +20,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
 const LOCAL = args.has('--local');
 const DEMO = args.has('--demo');
+const ONLY = ([...args].find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 
 let API = process.env.ISRK_API_URL;
 let PUBLIC_KEY = process.env.ISRK_PUBLIC_KEY;
@@ -154,7 +156,10 @@ async function signIn(a) {
 
 // ---------------------------------------------------------------------------
 const accounts = {};
-for (const a of [...ACCOUNTS, ...(DEMO ? DEMO_ACCOUNTS : [])]) accounts[a.key] = await ensureAccount(a);
+for (const a of [...ACCOUNTS, ...(DEMO ? DEMO_ACCOUNTS : [])]) {
+  if (ONLY.length && !ONLY.includes(a.key)) continue;   // an existing account keeps its password and profile
+  accounts[a.key] = await ensureAccount(a);
+}
 writeFileSync(accountsFile, JSON.stringify(saved, null, 2) + '\n', { mode: 0o600 });
 console.log(`Accounts ready (${Object.keys(accounts).length}). Passwords: ${accountsFile}`);
 
