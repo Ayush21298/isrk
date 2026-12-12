@@ -144,7 +144,13 @@ function shell() {
             h('div', { class: 'foot-col foot-supporter' }, h('p', { class: 'foot-key' }, 'Supported by'),
               h('div', { class: 'supporter' }, h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 82, height: 42 }),
                 h('p', null, h('a', { href: cfg.supporter.url, target: '_blank', rel: 'noopener' }, cfg.supporter.name), h('br'), h('span', { class: 'foot-sub' }, cfg.supporter.about || ''))))),
-          h('p', { class: 'foot-legal' }, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`)))));
+          h('p', { class: 'foot-legal' }, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`))),
+      // On phones the sections most people need sit one tap away at the bottom of the screen.
+      h('nav', { class: 'tabbar', 'aria-label': 'Quick links' },
+        [['dashboard', 'Home', 'home'], ['approvals', 'Approvals', 'stamp'], ['calendar', 'Calendar', 'calendar'], ['deadlines', 'Deadlines', 'bell']].filter(([key]) => sectionOpen(key))
+          .map(([key, label, ic]) => h('a', { class: 'tabbar-item', href: `#/${key}`, 'data-key': key, onclick: () => { if (location.hash === `#/${key}`) route(); } },
+            h('span', { class: 'tabbar-icon' }, icon(ic, 22), h('span', { class: 'count', 'data-count': key, hidden: true })), h('span', null, label))),
+        h('button', { type: 'button', class: 'tabbar-item', 'aria-controls': 'side', onclick: () => toggle.click() }, h('span', { class: 'tabbar-icon' }, icon('menu', 22)), h('span', null, 'More')))));
 }
 
 // The Demo switch: sample data on or off for this member. The choice is saved with their account.
@@ -166,7 +172,7 @@ function demoSwitch() {
 async function refreshCounts() {
   try {
     const requests = await loadRequests();
-    const set = (key, n) => { const el = root.querySelector(`[data-count="${key}"]`); if (el) { el.textContent = n; el.hidden = !n; } };
+    const set = (key, n) => root.querySelectorAll(`[data-count="${key}"]`).forEach((el) => { el.textContent = n; el.hidden = !n; });
     set('approvals', requests.filter(waitingForMe).length + (isAdmin() ? state.workflows.filter((w) => w.status === 'proposed').length : 0));
     if (isAdmin()) set('admin', [...state.people.values()].filter((p) => p.status === 'pending').length);
     const [open, answered] = await Promise.all([q(sb.from('forms').select('id,closes_at').eq('status', 'open')), q(sb.from('form_respondents').select('form_id').eq('profile_id', state.me.id))]);
@@ -200,7 +206,7 @@ async function route() {
   const closed = VIEWS[key] && !sectionOpen(key);
   const view = closed ? (el) => page(el, { title: 'Not available' }, empty('This section is not open to your level. An admin decides who sees each section.', h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Back to the dashboard')))
     : VIEWS[key] || VIEWS.dashboard;
-  root.querySelectorAll('.nav-link').forEach((a) => { const on = a.dataset.key === (VIEWS[key] ? key : 'dashboard'); a.classList.toggle('is-active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  root.querySelectorAll('.nav-link, .tabbar-item[data-key]').forEach((a) => { const on = a.dataset.key === (VIEWS[key] ? key : 'dashboard'); a.classList.toggle('is-active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   document.body.classList.remove('nav-open');
   main.setAttribute('aria-busy', 'true');
   try { await view(main, id || null, sub || null); } catch (e) { page(main, { title: 'Something went wrong' }, empty(e.message, btn('Try again', route, 'primary'))); }
