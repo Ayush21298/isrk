@@ -1,11 +1,6 @@
 // ISRK portal — notices, MoUs, calendar and events, milestones, finance, social media, groups.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table,
-  formModal, confirmAction, attempt, go, ago, fmtDate, fmtDay, fmtTime, fmtDateTime, fmtMoney, isoDay, toLocalInput,
-  personName, team, org, myRank, isAdmin, options, peopleOptions, audienceOptions, audienceLabel, myTeams,
-  submitForApproval, workflowByKey, lineSummary, extLink, safeUrl, icon,
-} from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDay, fmtTime, fmtDateTime, fmtMoney, isoDay, toLocalInput, personName, team, org, myRank, isAdmin, options, peopleOptions, audienceOptions, audienceLabel, myTeams, submitForApproval, workflowByKey, lineSummary, extLink, safeUrl, icon, readOnly } from './core.js';
 import { commentThread } from './views-talk.js';
 import { loadDeadlines } from './views-programs.js';
 
@@ -194,8 +189,8 @@ async function eventDetail(el, id) {
     e.capacity ? [h('dt', null, 'Places'), h('dd', null, `${count('going')} of ${e.capacity} taken`)] : null,
     h('dt', null, 'Organiser'), h('dd', null, personName(e.created_by))),
   e.description ? paragraphs(e.description) : null),
-  e.status === 'scheduled' ? section('Will you come?',
-    h('div', { class: 'rsvp' }, [['going', 'Going'], ['maybe', 'Maybe'], ['declined', 'Can\'t come']].map(([key, label]) =>
+  e.status === 'scheduled' ? section(readOnly() ? 'Who is coming' : 'Will you come?',
+    readOnly() ? h('p', { class: 'muted' }, `Going ${count('going')} · Maybe ${count('maybe')} · Can’t come ${count('declined')}`) : h('div', { class: 'rsvp' }, [['going', 'Going'], ['maybe', 'Maybe'], ['declined', 'Can\'t come']].map(([key, label]) =>
       h('button', { type: 'button', class: `btn${mine && mine.response === key ? ' btn-primary' : ''}`, 'aria-pressed': String(Boolean(mine && mine.response === key)), onclick: respond(key) }, label, h('span', { class: 'count' }, count(key))))),
     count('going') ? h('p', { class: 'muted' }, 'Going: ', rsvps.filter((r) => r.response === 'going').map((r) => personName(r.profile_id)).join(', ')) : null) : null,
   live ? await commentThread('event', id) : null);
