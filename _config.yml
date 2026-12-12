@@ -1,0 +1,52 @@
+# ISRK portal — Indian Students & Researchers in Korea
+#
+# Published by GitHub Pages at https://ayushpatel.com/isrk/ as a project site:
+# the account's main site (ayush21298.github.io) owns the ayushpatel.com
+# domain, and every other repository with Pages enabled is served under
+# /<repository-name>/ on that same domain.
+#
+# The repository must stay named "isrk": `baseurl` below has to match it.
+
+title: "ISRK Portal — Indian Students & Researchers in Korea"
+description: >-
+  The working space of Indian Students & Researchers in Korea (ISRK):
+  discussions, decisions and votes, approvals, events, milestones, finance
+  and outreach in one place.
+author: Ayush Patel
+
+url: https://ayushpatel.com
+baseurl: /isrk
+
+timezone: Asia/Seoul
+lang: en
+
+# The hosted database and login service (Supabase). Both values are public by
+# design: what each person can read or change is enforced by the database
+# itself. While they are empty the portal shows a "being set up" notice.
+supabase_url: ""
+supabase_key: ""
+portal_env: production
+
+support:
+  name: Ayush Patel
+  role: Owner & Superadmin
+  email: contact@ayushpatel.com
+  website: https://ayushpatel.com/
+supporter:
+  name: IITAAK
+  url: https://www.iitalumkorea.org/
+  logo: /assets/img/iitaak.png
+
+plugins:
+  - jekyll-sitemap
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - README.md
+  - LICENSE
+  - vendor/
+  - node_modules/
+  - scripts/
+  - supabase/
+  - _config.local.yml
