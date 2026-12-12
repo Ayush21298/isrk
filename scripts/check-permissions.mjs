@@ -46,7 +46,7 @@ async function allowed(name, fn, check = () => true) {
   try { const r = await fn(); report(check(r), name, `unexpected result ${String(JSON.stringify(r)).slice(0, 160)}`); } catch (e) { report(false, name, e.message); }
 }
 
-const [owner, test, es, rep, embassy, member, pending] = await Promise.all(['owner', 'test', 'es', 'rep', 'embassy', 'member', 'pending'].map(as));
+const [owner, test, es, rep, embassy, member, pending] = await Promise.all(['owner', 'testadmin', 'es', 'rep', 'embassy', 'member', 'pending'].map(as));
 const requests = await owner.get('requests?select=*');
 const pendingAt = (level, notBy) => requests.find((r) => r.status === 'pending' && r.steps[r.current_step].level === level && r.created_by !== notBy);
 const teams = await owner.get('teams?select=id,name,is_open');
@@ -121,7 +121,7 @@ await allowed('can move a member below Admin, and back', async () => {
   await test.rpc('set_member_level', { p_member: member.id, p_level: 'representative' });
   await test.rpc('set_member_level', { p_member: member.id, p_level: 'member' });
 });
-await allowed('can list member emails', () => test.rpc('admin_members', {}), (r) => r.length >= 9);
+await allowed('can list member emails', () => test.rpc('admin_members', {}), (r) => r.length >= 10);
 
 console.log('\nOwner');
 await allowed('can grant and remove Superadmin', async () => {
