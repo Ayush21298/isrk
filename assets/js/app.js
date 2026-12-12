@@ -23,14 +23,19 @@ const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar,
 // ---------------------------------------------------------------------------
 // Signed-out screens
 // ---------------------------------------------------------------------------
-const brand = () => h('a', { class: 'brand', href: `${cfg.base}/` }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ISRK'),
-  h('span', { class: 'brand-text' }, h('strong', null, 'ISRK Portal'), h('small', null, 'Indian Students & Researchers in Korea')));
+const brand = () => h('a', { class: 'brand', href: `${cfg.base}/`, 'aria-label': 'ISRK Portal home' },
+  h('img', { class: 'brand-logo', src: `${cfg.base}/assets/img/isrk-mark.png`, alt: 'ISRK', width: 94, height: 40 }), h('span', { class: 'brand-tag' }, 'Portal'));
+function themePicker() {
+  const select = h('select', { 'data-theme-picker': '' });
+  window.ISRKTheme.bind(select);
+  return h('label', { class: 'theme-pick' }, 'Theme', select);
+}
 const supportLine = () => h('p', { class: 'auth-foot' }, `Owner: ${cfg.support.name} · Supported by ${cfg.supporter.name} · `,
   h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email));
 
 function authScreen(title, lead, ...body) {
   document.body.className = 'is-auth';
-  clear(root).append(h('main', { class: 'auth' }, brand(), h('div', { class: 'auth-card' }, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null, body), supportLine()));
+  clear(root).append(h('main', { class: 'auth' }, brand(), h('div', { class: 'auth-card' }, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null, body), themePicker(), supportLine()));
   document.title = `${title} · ISRK Portal`;
 }
 function authForm(fields, label, onSubmit) {
@@ -96,7 +101,7 @@ function shell() {
     return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
       visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
   }));
-  const side = h('aside', { class: 'side', id: 'side' }, brand(), nav);
+  const side = h('aside', { class: 'side', id: 'side' }, brand(), nav, h('div', { class: 'side-foot' }, themePicker()));
   const toggle = h('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'side', 'aria-expanded': 'false',
     onclick: () => { const open = document.body.classList.toggle('nav-open'); toggle.setAttribute('aria-expanded', String(open)); } }, icon('menu', 22));
   main = h('main', { class: 'main', id: 'main', tabindex: '-1' });
@@ -109,7 +114,7 @@ function shell() {
         cfg.env === 'local' ? h('span', { class: 'badge badge-warn' }, 'Local preview · sample data') : h('span'),
         h('div', { class: 'top-user' },
           h('button', { type: 'button', class: 'user-btn', title: 'Edit my profile', onclick: () => editProfile(() => { shell(); route(); }) }, avatar(me.full_name),
-            h('span', { class: 'user-text' }, h('strong', null, me.full_name || 'Member'), h('small', null, me.is_owner ? 'Owner · Superadmin' : levelOf(me.level).label))),
+            h('span', { class: 'user-text' }, h('strong', null, me.full_name || 'Member'))),
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sign out', onclick: () => sb.auth.signOut() }, icon('logout', 16), h('span', { class: 'hide-sm' }, 'Sign out')))),
       main,
       h('footer', { class: 'foot' },
