@@ -19,7 +19,8 @@ const CONTAINER = process.env.ISRK_DB_CONTAINER || 'supabase_db_isrk';
 const YOU = '00000000-0000-4000-8000-00000000000e';
 const TABLES = ['profiles', 'organisations', 'teams', 'team_members', 'org_positions', 'discussions', 'decisions', 'votes', 'posts', 'mous',
   'events', 'event_rsvps', 'milestones', 'finance_entries', 'sns_channels', 'sns_posts', 'groups', 'workflows', 'requests', 'request_actions',
-  'comments', 'audit_log', 'voc_items', 'voc_support'];
+  'comments', 'audit_log', 'voc_items', 'voc_support', 'meetings', 'meeting_actions', 'forms', 'form_responses', 'form_respondents',
+  'documents', 'document_versions', 'programs', 'program_items', 'program_resources'];
 const HIDDEN = { profiles: ['email', 'demo_pref'] };
 
 const sql = (query) => execFileSync('docker', ['exec', CONTAINER, 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-c', query], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
@@ -54,6 +55,7 @@ for (const c of json(`select coalesce(json_agg(json_build_object('t', table_name
   else if (/^auth\.uid\(\)/.test(d)) spec = ['f', 'me'];
   else if (/^CURRENT_DATE/i.test(d)) spec = ['f', 'today'];
   else if (d === 'true' || d === 'false') spec = ['v', d === 'true'];
+  else if (/^'\{\}'::[a-z]+\[\]$/.test(d) || /^ARRAY\[\]::/.test(d)) spec = ['v', []];
   else if (/^-?\d+(\.\d+)?$/.test(d)) spec = ['v', Number(d)];
   else if (/^'(.*)'::jsonb$/s.test(d)) spec = ['v', JSON.parse(d.replace(/^'(.*)'::jsonb$/s, '$1').replace(/''/g, "'"))];
   else if (/^'(.*)'::[a-z ]+$/s.test(d)) spec = ['v', d.replace(/^'(.*)'::[a-z ]+$/s, '$1').replace(/''/g, "'")];
