@@ -11,8 +11,15 @@ part, without the prior written permission of the copyright owner.
 Logos and names of third-party organisations shown on the site remain the
 property of their respective owners.
 
+The ISRK logo (assets/img/isrk-logo.png, isrk-mark.png, favicon.png and
+apple-touch-icon.png) belongs to ISRK and is taken from https://isrk.in/.
+
 Third-party software: assets/lib/supabase.js is the Supabase JavaScript
 client, (c) Supabase, used under the MIT License reproduced in
 assets/lib/supabase.LICENSE.txt.
+
+Third-party typeface: assets/fonts/inter-latin.woff2 is Inter, (c) The Inter
+Project Authors, used under the SIL Open Font License 1.1 reproduced in
+assets/fonts/inter.LICENSE.txt.
 
 Permission requests: contact@ayushpatel.com
