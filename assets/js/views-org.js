@@ -5,6 +5,7 @@ import {
   formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin,
   LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast,
 } from './core.js';
+import { exportPanel } from './views-export.js';
 
 // ---------------------------------------------------------------------------
 // Org chart
@@ -247,7 +248,8 @@ export async function admin(el, id, sub) {
   const waiting = rows.filter((r) => r.status === 'pending');
   const redraw = async () => { await loadDirectory(); admin(el, null, tab); };
   let body;
-  if (tab === 'demo') {
+  if (tab === 'export') body = exportPanel();
+  else if (tab === 'demo') {
     const s = state.settings;
     const box = (id, label, hint, checked) => h('label', { class: 'check-row', for: id }, h('input', { id, type: 'checkbox', checked }), h('span', null, h('strong', null, label), h('small', null, hint)));
     const save = async () => {
@@ -296,7 +298,7 @@ export async function admin(el, id, sub) {
   }
   page(el, { title: 'Admin', lead: state.me.is_owner ? 'You are the owner: you can make anyone a superadmin or an admin.' : isSuperadmin() ? 'You can make members admins, and manage every level below.' : 'You can approve members and manage every level below Admin.',
     actions: [h('a', { class: 'btn', href: '#/approvals//types' }, 'Request types')] },
-  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['demo', 'Demo mode'], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
+  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['demo', 'Demo mode'], ['export', 'Export data'], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
   tab === 'members' ? h('p', { class: 'notice' }, icon('shield', 16), ` Owner: ${rows.filter((r) => r.is_owner).map((r) => r.full_name).join(', ') || 'not set'}. Support: `, h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email)) : null,
   body);
 }
