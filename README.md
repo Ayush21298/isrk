@@ -44,7 +44,8 @@ are written to `.local/accounts.json`, which is never committed.
    then `npx supabase db push`.
 2. In Supabase → Authentication → URL configuration, set the site URL to
    `https://ayushpatel.com/isrk/app/`.
-3. Create the owner and the shared test account:
+3. Create the owner and the two shared test accounts (one Admin, one ordinary
+   member):
    `ISRK_API_URL=… ISRK_PUBLIC_KEY=… ISRK_SERVICE_KEY=… node scripts/setup.mjs`
    (the service key is a secret: pass it in the environment, never commit it).
 4. Put the project URL and the publishable key in `_config.yml` and push.
@@ -53,7 +54,7 @@ are written to `.local/accounts.json`, which is never committed.
 
 ## Before real members join
 
-- Lower the shared test account from Admin, or suspend it: an admin can see
+- Suspend the two shared test accounts. The test admin in particular can see
   member email addresses and suspend members.
 - Turn on email confirmation in Supabase and connect an email sender, so
   nobody can register with an address that is not theirs.
