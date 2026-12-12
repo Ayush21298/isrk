@@ -28,10 +28,18 @@ export const AUDIENCES = [
 ];
 export const audienceLabel = (rank) => (AUDIENCES.find(([r]) => r === rank) || [0, 'Everyone'])[1];
 
-export const state = { session: null, me: null, people: new Map(), teams: [], orgs: [], workflows: [], demo: false, settings: { demo_visible: false, demo_default: false } };
+export const state = { session: null, me: null, people: new Map(), teams: [], orgs: [], workflows: [], demo: false, settings: { demo_visible: false, demo_default: false }, sections: [], powers: [] };
 export const myRank = () => (state.me && state.me.status === 'active' ? levelOf(state.me.level).rank : 0);
 export const isAdmin = () => myRank() >= 90;
 export const isSuperadmin = () => myRank() >= 100;
+// The Embassy's login is a read-only observer: it sees what is going on and changes nothing.
+export const readOnly = () => Boolean(state.me && state.me.status === 'active' && state.me.level === 'embassy');
+// Admins choose, section by section, the lowest level that can open it and whether the Embassy can.
+export const SECTION_LEVELS = [[10, 'Everyone'], [50, 'Representatives and above'], [60, 'Executive Secretaries and above'],
+  [70, 'Vice Presidents and above'], [80, 'President and above'], [90, 'Admins only']];
+export const sectionOpen = (key) => { const s = state.sections.find((x) => x.key === key); return !s || myRank() >= 90 || (readOnly() ? s.embassy : myRank() >= s.min_rank); };
+// The superadmin chooses what admins may do; superadmins can always do everything.
+export const adminCan = (key) => isSuperadmin() || (isAdmin() && Boolean((state.powers.find((p) => p.key === key) || {}).allowed));
 
 // Unwraps a Supabase result, turning an API error into an exception.
 export async function q(request) {
@@ -45,8 +53,27 @@ const PROFILE_COLUMNS = 'id,full_name,affiliation,city,bio,level,is_owner,status
 export async function loadMe() {
   const rows = await q(real.from('profiles').select(PROFILE_COLUMNS).eq('id', state.session.user.id));
   state.me = rows[0] || null;
-  await loadDemoChoice();
+  await Promise.all([loadDemoChoice(), loadAccess()]);
   return state.me;
+}
+// Section visibility and admin permissions are always the real ones, in Demo mode too.
+export async function loadAccess() {
+  state.sections = []; state.powers = [];
+  if (!state.me || state.me.status !== 'active') return;
+  const [sections, powers] = await Promise.all([
+    real.from('section_access').select('key,label,sort,min_rank,embassy').order('sort'),
+    real.from('admin_powers').select('key,label,hint,sort,allowed').order('sort'),
+  ]);
+  if (!sections.error) state.sections = sections.data || [];
+  if (!powers.error) state.powers = powers.data || [];
+}
+export async function saveSectionAccess(key, minRank, embassy) {
+  await q(real.rpc('set_section_access', { p_key: key, p_min_rank: minRank, p_embassy: embassy }));
+  await loadAccess();
+}
+export async function saveAdminPower(key, allowed) {
+  await q(real.rpc('set_admin_power', { p_key: key, p_allowed: allowed }));
+  await loadAccess();
 }
 
 // Demo mode. Admins decide whether the switch is shown and how it starts; each
@@ -67,7 +94,7 @@ async function setDemo(on) {
   if (state.demo && demoLoaded()) { refreshSelf(); return; }
   try {
     await loadDemo(`${cfg.base}/assets/data/demo.json?v=${cfg.build}`, { me: () => state.me, email: () => (state.session && state.session.user.email) || '',
-      rank: (level) => levelOf(level).rank, levelLabel: (level) => levelOf(level).label });
+      rank: (level) => levelOf(level).rank, levelLabel: (level) => levelOf(level).label, sectionOpen, adminCan });
     state.demo = true;
   } catch (e) { state.demo = false; unloadDemo(); }
 }
@@ -227,8 +254,10 @@ export const levelBadge = (p) => [
   h('span', { class: `badge badge-level${levelOf(p.level).rank >= 90 ? ' badge-level-admin' : ''}` }, levelOf(p.level).label),
   p.is_owner ? h('span', { class: 'badge badge-owner' }, 'Owner') : null,
 ];
-export const btn = (label, onclick, kind = 'default', iconName) =>
-  h('button', { type: 'button', class: `btn btn-${kind}`, onclick }, iconName ? icon(iconName, 16) : null, label);
+// A read-only account is offered only the buttons that change nothing.
+const READ_SAFE = /^(Copy link|Print|View|Try again|See the results|Download|History|Edit my profile|Remove photo|Save)\b/;
+export const btn = (label, onclick, kind = 'default', iconName) => (readOnly() && !READ_SAFE.test(label) ? null
+  : h('button', { type: 'button', class: `btn btn-${kind}`, onclick }, iconName ? icon(iconName, 16) : null, label));
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', null, text), action || null);
 // A member's photo, or their initials when they have none (or it fails to load).
 export const photoUrl = (p) => (p && p.photo_at && cfg.apiUrl
