@@ -470,9 +470,11 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 .top-brand { display: none; align-items: center; flex: none; border-radius: 8px; }
 .top-brand .brand-logo { height: 30px; }
 .switch { min-height: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.side-signout { display: none; width: 100%; margin-top: .6rem; justify-content: center; }
 @media (max-width: 900px) {
   .top-brand { display: inline-flex; }
   .home-link { display: none; }
+  .side-signout { display: inline-flex; }
   .top-signout span { display: none; }
 }
 @media (max-width: 600px) {
