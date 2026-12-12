@@ -18,7 +18,7 @@ export async function commentThread(entity, entityId, { closed } = {}) {
     const input = h('textarea', { rows: 3, required: true, 'aria-label': 'Write a comment', placeholder: 'Write a comment' });
     clear(box).append(
       h('h2', null, `Comments${rows.length ? ` (${rows.length})` : ''}`),
-      rows.length ? h('ul', { class: 'thread' }, rows.map((c) => h('li', null, avatar(personName(c.created_by)),
+      rows.length ? h('ul', { class: 'thread' }, rows.map((c) => h('li', null, avatar(personName(c.created_by), state.people.get(c.created_by)),
         h('div', null,
           h('p', { class: 'thread-head' }, h('strong', null, personName(c.created_by)), ' ', h('span', { class: 'muted' }, ago(c.created_at)),
             c.created_by === state.me.id || isAdmin()
