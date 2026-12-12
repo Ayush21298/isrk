@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if page.title %}{{ page.title }} · {% endif %}ISRK Portal</title>
+  <title>{% if page.title %}{{ page.title }} · {% endif %}ISRK Member Portal</title>
   <meta name="description" content="{{ page.description | default: site.description | strip_newlines | escape }}">
   {%- if page.noindex %}
   <meta name="robots" content="noindex, follow">
@@ -28,14 +28,15 @@
   <div class="tricolour" aria-hidden="true"></div>
   <header class="site-head">
     <div class="wrap">
-      <a class="brand" href="{{ '/' | relative_url }}" aria-label="ISRK Portal home">
+      <a class="brand" href="{{ '/' | relative_url }}" aria-label="ISRK Member Portal home">
         <img class="brand-logo" src="{{ '/assets/img/isrk-mark.png' | relative_url }}" alt="ISRK" width="94" height="40">
-        <span class="brand-tag">Portal</span>
+        <span class="brand-tag">Member Portal</span>
       </a>
       <nav class="site-nav" aria-label="Main">
         <a href="{{ '/' | relative_url }}#inside">What's inside</a>
-        <a href="{{ '/' | relative_url }}#approvals">Approvals</a>
+        <a href="{{ '/' | relative_url }}#flow">How it works</a>
         <a href="{{ '/' | relative_url }}#levels">Levels</a>
+        <a href="{{ '/' | relative_url }}#trust">Trust</a>
         <a href="{{ '/' | relative_url }}#support">Support</a>
         <label class="theme-pick"><span class="sr-only">Theme</span><select data-theme-picker aria-label="Theme"></select></label>
         <a class="btn btn-primary when-out" href="{{ '/app/' | relative_url }}">Sign in</a>
@@ -62,7 +63,7 @@
       </div>
       <div>
         <p class="foot-title">ISRK</p>
-        <p><a href="https://isrk.in/" rel="noopener">isrk.in</a><br><a href="{{ '/app/' | relative_url }}">Member sign-in</a></p>
+        <p><a href="https://isrk.in/" rel="noopener">isrk.in</a><br><a href="{{ '/app/' | relative_url }}">Member Portal sign-in</a></p>
       </div>
     </div>
     <div class="wrap foot-legal">
