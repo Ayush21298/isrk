@@ -26,7 +26,7 @@
 .nav-link:hover { background: var(--mute-bg); color: var(--ink); }
 .nav-link.is-active { background: var(--info-bg); color: var(--navy); font-weight: 650; }
 .supporter { display: inline-flex; align-items: center; gap: .45rem; }
-.supporter img { box-sizing: content-box; padding: 2px 4px; border-radius: 5px; background: white; }
+.supporter img { box-sizing: content-box; padding: 2px 4px; border-radius: 5px; background: var(--plate); }
 .side-foot { padding: .8rem .5rem 0; border-top: 1px solid var(--line); }
 .side-foot .theme-pick { width: 100%; justify-content: space-between; }
 .frame { display: flex; flex-direction: column; min-width: 0; }
