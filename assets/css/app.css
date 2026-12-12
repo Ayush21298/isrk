@@ -270,23 +270,18 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 }
 
 /* Org chart */
-.org { --node: 210px; container-type: inline-size; display: flex; flex-direction: column; align-items: center; padding-top: .8rem; }
+.org { --node: 170px; container-type: inline-size; display: flex; flex-direction: column; align-items: center; padding-top: .8rem; }
 .org-label { margin: 0 0 .7rem; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); text-align: center; }
 .org-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
 .org-row > p { margin: 0; }
-.org-board-wrap { display: flex; justify-content: center; width: 100%; }
-.org-board { position: relative; padding: 1.5rem 1.1rem .9rem; border: 2px dotted var(--board-line); border-radius: 16px; text-align: center; }
-.org-board .org-label { position: absolute; top: -.62rem; left: 0; right: 0; width: fit-content; margin: 0 auto; padding: 0 .7rem; background: var(--paper); color: var(--navy); }
-/* The line below the Board always drops from the President: with room, President and
-   Embassy sit side by side and the frame shifts; without it, they stack. */
-.org-board .org-row { flex-direction: column; align-items: center; }
-@container (min-width: 720px) {
-  .org-board .org-row { flex-direction: row; align-items: stretch; }
-  .org-board-wrap.is-pair .org-board { left: calc((var(--node) + .8rem) / 2); }
-}
-.org-link { width: 2px; height: 28px; background: var(--line-strong); }
-.org-tier { width: 100%; text-align: center; }
-.org-tier .org-label, .org-reps > .org-label { display: inline-block; padding: .22rem .8rem; border-radius: 999px; background: var(--mute-bg); color: var(--mute-ink); }
+.org-level { position: relative; width: fit-content; max-width: 100%; padding: 1.5rem 1.1rem .95rem; text-align: center; background: var(--mute-bg); border: 1px solid var(--line-strong); border-radius: 16px; }
+.org-level > .org-label { position: absolute; top: -.72rem; left: 0; right: 0; width: fit-content; margin: 0 auto; padding: .18rem .8rem; border-radius: 999px; background: var(--navy); color: var(--on-primary); }
+/* The Board is the top level, marked by a dotted frame. */
+.org-level.org-board { background: transparent; border: 2px dotted var(--board-line); }
+.org-level.org-board > .org-label { background: var(--paper); color: var(--navy); top: -.62rem; padding: 0 .7rem; }
+/* The lines run from the middle of one level to the middle of the next: they join levels, not single offices. */
+.org-link { position: relative; width: 2px; height: 30px; background: var(--line-strong); }
+.org-link::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 8px; height: 8px; border-right: 2px solid var(--line-strong); border-bottom: 2px solid var(--line-strong); transform: translate(-50%, -1px) rotate(45deg); }
 .org-node { display: flex; flex-direction: column; align-items: center; gap: .1rem; width: var(--node); max-width: 100%; padding: .75rem .9rem; text-align: center; background: var(--card); border: 1px solid var(--line-strong); border-top: 3px solid var(--navy); border-radius: var(--radius); box-shadow: var(--shadow); }
 .org-node.is-vacant { border-top-color: var(--line-strong); border-style: dashed; box-shadow: none; }
 .org-node.is-vacant .org-holder, .org-rep.muted { color: var(--muted); font-weight: 500; }
@@ -296,7 +291,7 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 .org-tools { display: inline-flex; }
 .org-tools .icon-btn { width: 30px; height: 30px; }
 .org-add { margin-top: .4rem; }
-.org-reps { width: 100%; max-width: 880px; text-align: center; }
+.org-level.org-reps { width: 100%; max-width: 920px; }
 .org-reps-lead { margin: 0 0 1rem; font-size: .9rem; }
 .org-reps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.2rem 3rem; text-align: left; }
 .org-reps-grid h3 { padding-bottom: .4rem; border-bottom: 2px solid var(--navy); font-size: .92rem; }
@@ -459,3 +454,7 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
   .print-sheet a { color: #000; text-decoration: none; }
   @page { margin: 14mm; }
 }
+
+/* Access controls */
+.read-bar { background: var(--info-bg); color: var(--info-ink); }
+.check-inline { display: inline-flex; align-items: center; gap: .45rem; }
