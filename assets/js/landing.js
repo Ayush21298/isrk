@@ -1,5 +1,32 @@
-// ISRK portal — landing page: shows public notices and events, if any.
+// ISRK Member Portal — landing page: shows public notices and events, if any.
 // Copyright (c) Ayush Patel. All rights reserved.
+// "What's inside": one group of sections at a time. Without this script all groups are shown.
+(function () {
+  document.querySelectorAll('[data-tabs]').forEach(function (box) {
+    var tabs = Array.prototype.slice.call(box.querySelectorAll('[role="tab"]'));
+    if (!tabs.length) return;
+    function pick(tab, focus) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) tab.focus();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { pick(t); });
+      t.addEventListener('keydown', function (e) {
+        var to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        pick(tabs[(to + tabs.length) % tabs.length], true);
+      });
+    });
+    box.classList.add('is-tabbed');
+    pick(tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0]);
+  });
+})();
 (function () {
   var cfg = window.ISRK_CONFIG;
   if (!cfg || !cfg.apiUrl || !cfg.apiKey || !window.supabase) return;
