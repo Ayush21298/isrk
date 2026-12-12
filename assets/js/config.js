@@ -8,6 +8,7 @@ window.ISRK_CONFIG = {
   apiKey: {{ site.supabase_key | jsonify }},
   env: {{ site.portal_env | jsonify }},
   base: {{ site.baseurl | jsonify }},
+  build: "{{ site.time | date: '%s' }}",
   support: {{ site.support | jsonify }},
   supporter: {{ site.supporter | jsonify }}
 };
