@@ -23,7 +23,7 @@ const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar,
 // ---------------------------------------------------------------------------
 // Signed-out screens
 // ---------------------------------------------------------------------------
-const brand = () => h('a', { class: 'brand', href: `${cfg.base}/`, 'aria-label': 'ISRK Portal home' },
+const brand = (href = `${cfg.base}/`, label = 'ISRK Portal home') => h('a', { class: 'brand', href, 'aria-label': label },
   h('img', { class: 'brand-logo', src: `${cfg.base}/assets/img/isrk-mark.png`, alt: 'ISRK', width: 94, height: 40 }), h('span', { class: 'brand-tag' }, 'Portal'));
 function themePicker() {
   const select = h('select', { 'data-theme-picker': '' });
@@ -101,7 +101,7 @@ function shell() {
     return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
       visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
   }));
-  const side = h('aside', { class: 'side', id: 'side' }, brand(), nav, h('div', { class: 'side-foot' }, themePicker()));
+  const side = h('aside', { class: 'side', id: 'side' }, brand('#/dashboard', 'ISRK Portal dashboard'), nav, h('div', { class: 'side-foot' }, themePicker()));
   const toggle = h('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'side', 'aria-expanded': 'false',
     onclick: () => { const open = document.body.classList.toggle('nav-open'); toggle.setAttribute('aria-expanded', String(open)); } }, icon('menu', 22));
   main = h('main', { class: 'main', id: 'main', tabindex: '-1' });
