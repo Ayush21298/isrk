@@ -28,7 +28,7 @@ const json = (query) => JSON.parse(sql(query) || 'null');
 
 const accounts = JSON.parse(readFileSync(join(root, '.local', 'accounts.json'), 'utf8'));
 const idOf = (key) => sql(`select id from public.profiles where email = '${accounts[key].email.replace(/'/g, "''")}'`);
-const ids = { owner: idOf('owner'), admin: idOf('testadmin'), you: idOf('testuser') };
+const ids = { owner: idOf('owner'), admin: idOf('testadmin'), you: idOf('testuser'), embassy: idOf('embassy') };
 if (!ids.owner || !ids.admin || !ids.you) throw new Error('Run "node scripts/setup.mjs --local --demo" first.');
 
 const tables = {};
@@ -39,6 +39,7 @@ tables.profiles.forEach((p) => {
   p.photo_at = null;
   if (p.id === ids.owner) Object.assign(p, { full_name: 'Demo Owner', affiliation: 'Sample account', city: 'Seoul', bio: '' });
   if (p.id === ids.admin) Object.assign(p, { full_name: 'Demo Admin', affiliation: 'Sample account', city: 'Seoul', bio: '' });
+  if (p.id === ids.embassy) Object.assign(p, { full_name: 'Embassy of India (sample)', affiliation: 'Advisory member of the Board', city: 'Seoul', bio: '', photo_file: 'embassy.jpg' });
 });
 
 // How a new row is filled in, so that adding things in Demo mode behaves like the database.
