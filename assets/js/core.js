@@ -417,7 +417,7 @@ export function table(columns, rows, onRow) {
   return h('div', { class: 'table-wrap' }, h('table', null,
     h('thead', null, h('tr', null, columns.map((c) => h('th', { class: c.num ? 'num' : null }, c.label)))),
     h('tbody', null, rows.map((r) => h('tr', onRow ? { class: 'is-link', tabindex: '0', onclick: () => onRow(r), onkeydown: (e) => { if (e.key === 'Enter') onRow(r); } } : null,
-      columns.map((c) => h('td', { class: c.num ? 'num' : null, 'data-label': c.label }, c.cell(r))))))));
+      columns.map((c) => h('td', { class: c.num ? 'num' : null, 'data-label': c.label }, h('div', { class: 'cell' }, c.cell(r)))))))));
 }
 
 let toastTimer;
