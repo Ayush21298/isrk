@@ -60,13 +60,22 @@ const ACCOUNTS = [
     level: 'admin', affiliation: 'Shared test account', city: 'Seoul', short: true },
   { key: 'testuser', email: process.env.ISRK_TEST_USER_EMAIL || 'isrk.testuser@ayushpatel.com', name: 'ISRK Test User',
     level: 'member', affiliation: 'Shared test account', city: 'Seoul', short: true },
+  // The Embassy's own login: read-only, with its picture and its seat on the Board.
+  { key: 'embassy', email: process.env.ISRK_EMBASSY_EMAIL || 'isrk.embassy@ayushpatel.com', name: 'Embassy of India, Seoul',
+    level: 'embassy', affiliation: 'Advisory member of the Board', city: 'Seoul', short: true,
+    photo: 'assets/img/embassy.jpg', seat: 'Embassy of India' },
 ];
 const DEMO_ACCOUNTS = [
   ['president', 'president', 'Demo President'],
   ['vp', 'vice_president', 'Demo Vice President'],
+  ['vp2', 'vice_president', 'Demo Vice President (Culture)'],
+  ['vp3', 'vice_president', 'Demo Vice President (Sports)'],
   ['es', 'executive_secretary', 'Demo Executive Secretary'],
+  ['es2', 'executive_secretary', 'Demo Secretary (Events)'],
+  ['es3', 'executive_secretary', 'Demo Secretary (Media)'],
+  ['es4', 'executive_secretary', 'Demo Secretary (Sports)'],
+  ['es5', 'executive_secretary', 'Demo Secretary (Outreach)'],
   ['rep', 'representative', 'Demo Representative'],
-  ['embassy', 'embassy', 'Demo Embassy Liaison'],
   ['member', 'member', 'Demo Member'],
   ['pending', 'member', 'Demo Applicant'],
 ].map(([key, level, name]) => ({
@@ -114,6 +123,19 @@ async function ensureAccount(a) {
     full_name: a.name, affiliation: a.affiliation, city: a.city, level: a.level,
     status: a.pending ? 'pending' : 'active', ...(a.owner ? { is_owner: true } : {}),
   });
+  if (a.photo) {
+    // A picture and a seat on the org chart, unless somebody has already set them.
+    const [profile] = await admin('GET', `/rest/v1/profiles?select=photo_at&id=eq.${id}`);
+    if (profile && !profile.photo_at) {
+      const res = await fetch(`${API}/storage/v1/object/avatars/${id}.jpg`, { method: 'POST', body: readFileSync(join(root, a.photo)),
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+      if (!res.ok) throw new Error(`Photo upload failed: ${res.status} ${await res.text()}`);
+      await admin('PATCH', `/rest/v1/profiles?id=eq.${id}`, { photo_at: new Date().toISOString() });
+    }
+  }
+  if (a.seat) {
+    await admin('PATCH', `/rest/v1/org_positions?title=eq.${encodeURIComponent(a.seat)}&holder_profile_id=is.null&holder_org_id=is.null`, { holder_profile_id: id });
+  }
   saved[a.key] = { email: a.email, password, name: a.name, level: a.level };
   return { ...a, id, password };
 }
@@ -144,8 +166,9 @@ async function seedDemo() {
     console.log('Sample data already present; skipped.');
     return;
   }
-  const [test, tester, president, vp, es, rep, embassy, member] = await Promise.all(
-    ['testadmin', 'testuser', 'president', 'vp', 'es', 'rep', 'embassy', 'member'].map((k) => signIn(accounts[k])));
+  const [test, tester, president, vp, es, rep, member, vp2, vp3, es2, es3, es4, es5] = await Promise.all(
+    ['testadmin', 'testuser', 'president', 'vp', 'es', 'rep', 'member', 'vp2', 'vp3', 'es2', 'es3', 'es4', 'es5'].map((k) => signIn(accounts[k])));
+  const embassy = accounts.embassy;   // read-only: it is assigned things, and does nothing itself
   const workflows = Object.fromEntries((await owner.get('workflows?select=id,key&key=not.is.null')).map((w) => [w.key, w.id]));
   const day = 86400000;
   const at = (days, h = 18, m = 0) => {   // a time `days` from today, in Korea Standard Time
@@ -175,10 +198,13 @@ async function seedDemo() {
   // Org chart holders.
   const positions = Object.fromEntries((await owner.get('org_positions?select=id,title')).map((p) => [p.title, p.id]));
   await owner.patch(`org_positions?id=eq.${positions['President']}`, { holder_profile_id: president.id });
-  await owner.patch(`org_positions?id=eq.${positions['Vice President']}`, { holder_profile_id: vp.id });
-  await owner.patch(`org_positions?id=eq.${positions['Executive Secretary']}`, { holder_profile_id: es.id });
-  await owner.patch(`org_positions?id=eq.${positions['Embassy of India']}`, { holder_org_id: orgs['Embassy of India, Seoul'] });
-  await owner.add('org_positions', { title: 'Vice President', tier: 'vice_president', sort: 2 });
+  await owner.patch(`org_positions?id=eq.${positions['Vice President']}`, { title: 'Vice President, Education', holder_profile_id: vp.id });
+  await owner.add('org_positions', { title: 'Vice President, Culture', tier: 'vice_president', holder_profile_id: vp2.id, sort: 2 });
+  await owner.add('org_positions', { title: 'Vice President, Sports', tier: 'vice_president', holder_profile_id: vp3.id, sort: 3 });
+  await owner.patch(`org_positions?id=eq.${positions['Executive Secretary']}`, { title: 'Executive Secretary, Education', holder_profile_id: es.id });
+  for (const [n, title, who] of [[2, 'Events', es2], [3, 'Media', es3], [4, 'Sports', es4], [5, 'Outreach', es5]]) {
+    await owner.add('org_positions', { title: `Executive Secretary, ${title}`, tier: 'executive_secretary', holder_profile_id: who.id, sort: n });
+  }
   await owner.add('org_positions', { title: 'Sample University', tier: 'university_representative', holder_profile_id: rep.id, sort: 1 });
   await owner.add('org_positions', { title: 'Sample Institute of Technology', tier: 'university_representative', holder_profile_id: member.id, sort: 2 });
   await owner.add('org_positions', { title: 'Seoul & Gyeonggi', tier: 'regional_representative', holder_profile_id: rep.id, sort: 1 });
@@ -213,7 +239,7 @@ async function seedDemo() {
 
   // Decisions and votes.
   const v1 = await president.add('decisions', { title: 'Use this portal for all approvals from January 2027', body: 'If adopted, posts, events, MoUs and expenses are approved here instead of over chat.', closes_at: at(10, 23, 59) });
-  for (const [who, option] of [[president, 0], [vp, 0], [es, 0], [rep, 0], [member, 1], [embassy, 2]]) await who.rpc('cast_vote', { p_decision: v1.id, p_option: option });
+  for (const [who, option] of [[president, 0], [vp, 0], [es, 0], [rep, 0], [member, 1], [vp2, 2]]) await who.rpc('cast_vote', { p_decision: v1.id, p_option: option });
   await comment(member, 'decision', v1.id, 'Voting no for now: I would like a short walkthrough for representatives first.');
   const v2 = await rep.add('decisions', { title: 'Date for the spring orientation', body: 'Pick the Saturday that works best for your university.', options: ['6 March', '13 March', '20 March'], closes_at: at(6, 18), anonymous: true });
   for (const [who, option] of [[rep, 0], [member, 1], [es, 0], [vp, 0]]) await who.rpc('cast_vote', { p_decision: v2.id, p_option: option });
@@ -245,7 +271,7 @@ async function seedDemo() {
   await approve(await submit(rep, 'event', e5.title, e5.id), es, vp);
   await es.rpc('set_event_status', { p_event: e5.id, p_status: 'completed' });
   await test.add('events', { title: 'Draft: research poster evening', description: 'Members present their research posters to each other.', starts_at: at(60, 18, 0), ends_at: at(60, 20, 30), location: 'Daejeon' });
-  for (const [who, event, response] of [[member, e1, 'going'], [test, e1, 'going'], [tester, e1, 'maybe'], [es, e1, 'going'], [embassy, e1, 'going'], [vp, e1, 'maybe'],
+  for (const [who, event, response] of [[member, e1, 'going'], [test, e1, 'going'], [tester, e1, 'maybe'], [es, e1, 'going'], [vp2, e1, 'going'], [vp, e1, 'maybe'],
     [member, e2, 'going'], [rep, e2, 'going'], [test, e2, 'maybe'], [rep, e3, 'going'], [president, e3, 'going']]) {
     await who.add('event_rsvps', { event_id: event.id, response });
   }
@@ -360,7 +386,7 @@ async function seedDemo() {
   await reply(es, fm1, { attend: 'Yes', guests: '0', meal: 'Non-vegetarian', help: ['Just watching'] });
   await reply(vp, fm1, { attend: 'Yes', guests: '2', meal: 'Vegetarian', help: ['Recite or speak'], note: 'Arriving from Daejeon by the 9 am train.' });
   await reply(president, fm1, { attend: 'Yes', guests: '1', meal: 'Vegan', help: ['Recite or speak'] });
-  await reply(embassy, fm1, { attend: 'No', note: 'A colleague will attend in my place.' });
+  await reply(es2, fm1, { attend: 'No', note: 'A colleague will attend in my place.' });
   const fm2 = await es.add('forms', { title: 'Winter football friendly: feedback', kind: 'feedback', status: 'open', anonymous: true, closes_at: at(3, 23, 0), results_to: 'audience', event_id: e5.id,
     description: 'Two minutes, anonymous. Tell us how the day went.',
     fields: [{ id: 'overall', type: 'rating', label: 'How would you rate the day overall?', required: true },
