@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ISRK">
-  <rect width="64" height="64" rx="14" fill="#1a2a5e"/>
-  <text x="32" y="37" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="21" letter-spacing="1" fill="#ffffff">ISRK</text>
-  <rect x="12" y="45" width="13.3" height="4" rx="2" fill="#ff9933"/>
-  <rect x="25.3" y="45" width="13.4" height="4" fill="#ffffff"/>
-  <rect x="38.7" y="45" width="13.3" height="4" rx="2" fill="#2f9e5b"/>
-</svg>
