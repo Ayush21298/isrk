@@ -300,8 +300,12 @@ async function start() {
   } catch (e) {
     return authScreen('The portal could not be reached', e.message, h('p', { class: 'auth-links' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: start }, 'Try again')));
   }
-  if (started !== state.session.user.id) { started = state.session.user.id; shell(); }
-  if (['', '#/', '#/join', '#/reset'].includes(location.hash) || location.hash.startsWith('#access_token')) history.replaceState(null, '', '#/dashboard');
+  const fresh = started !== state.session.user.id;
+  if (fresh) { started = state.session.user.id; shell(); }
+  // A new sign-in starts on the dashboard unless the address points at a page this member can open.
+  const key = location.hash.replace(/^#\/?/, '').split('/')[0];
+  const mine = VIEWS[key] && sectionOpen(key) && (key !== 'admin' || isAdmin());
+  if (['', '#/', '#/join', '#/reset'].includes(location.hash) || location.hash.startsWith('#access_token') || (fresh && !mine)) history.replaceState(null, '', '#/dashboard');
   route();
 }
 
