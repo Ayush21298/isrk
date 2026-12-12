@@ -11,8 +11,8 @@ part, without the prior written permission of the copyright owner.
 Logos and names of third-party organisations shown on the site remain the
 property of their respective owners.
 
-Third-party software: assets/vendor/supabase.js is the Supabase JavaScript
+Third-party software: assets/lib/supabase.js is the Supabase JavaScript
 client, (c) Supabase, used under the MIT License reproduced in
-assets/vendor/supabase.LICENSE.txt.
+assets/lib/supabase.LICENSE.txt.
 
 Permission requests: contact@ayushpatel.com
