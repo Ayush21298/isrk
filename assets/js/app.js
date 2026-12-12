@@ -1,9 +1,6 @@
 // ISRK portal — sign-in, page shell, navigation and the dashboard.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar,
-  toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, fmtTime, ago, personName, chooseDemo, dueState,
-} from './core.js';
+import { cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar, toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, fmtTime, ago, personName, chooseDemo, dueState, sectionOpen, readOnly } from './core.js';
 import { discussions, decisions } from './views-talk.js';
 import { approvals, loadRequests, waitingForMe } from './views-work.js';
 import { notices, mous, calendar, milestones, finance, social, groups } from './views-ops.js';
@@ -102,7 +99,7 @@ function shell() {
   document.body.className = 'is-app';
   const me = state.me;
   const nav = h('nav', { class: 'side-nav', 'aria-label': 'Portal sections' }, NAV.map(([group, items]) => {
-    const visible = items.filter((i) => !i[3] || i[3]());
+    const visible = items.filter((i) => (!i[3] || i[3]()) && sectionOpen(i[0]));
     return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
       visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key, onclick: () => { if (location.hash === `#/${key}`) route(); } }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
   }));
@@ -124,6 +121,8 @@ function shell() {
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sign out', onclick: () => sb.auth.signOut() }, icon('logout', 16), h('span', { class: 'hide-sm' }, 'Sign out')))),
       state.demo ? h('div', { class: 'demo-bar', role: 'status' }, icon('globe', 16),
         h('span', null, h('strong', null, 'Demo mode. '), 'You are looking at a sample organisation. Nothing you do here is saved. Switch Demo off to work with real ISRK data.')) : null,
+      readOnly() ? h('div', { class: 'demo-bar read-bar', role: 'status' }, icon('shield', 16),
+        h('span', null, h('strong', null, 'Read-only access. '), 'You can see what the organisation is doing. Nothing can be added or changed from this account, apart from your own profile.')) : null,
       main,
       h('footer', { class: 'foot' },
         h('p', { class: 'foot-row' },
@@ -159,7 +158,7 @@ async function refreshCounts() {
     if (isAdmin()) set('admin', [...state.people.values()].filter((p) => p.status === 'pending').length);
     const [open, answered] = await Promise.all([q(sb.from('forms').select('id,closes_at').eq('status', 'open')), q(sb.from('form_respondents').select('form_id').eq('profile_id', state.me.id))]);
     const done = new Set(answered.map((a) => a.form_id));
-    set('forms', open.filter((f) => !done.has(f.id) && (!f.closes_at || new Date(f.closes_at) > new Date())).length);
+    set('forms', readOnly() ? 0 : open.filter((f) => !done.has(f.id) && (!f.closes_at || new Date(f.closes_at) > new Date())).length);
   } catch (e) { /* counts are a convenience */ }
 }
 
@@ -185,7 +184,9 @@ async function liveRefresh(force, minAge = 20000) {
 async function route() {
   if (!main) return;
   const [key = 'dashboard', id, sub] = location.hash.replace(/^#\/?/, '').split('/');
-  const view = VIEWS[key] || VIEWS.dashboard;
+  const closed = VIEWS[key] && !sectionOpen(key);
+  const view = closed ? (el) => page(el, { title: 'Not available' }, empty('This section is not open to your level. An admin decides who sees each section.', h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Back to the dashboard')))
+    : VIEWS[key] || VIEWS.dashboard;
   root.querySelectorAll('.nav-link').forEach((a) => { const on = a.dataset.key === (VIEWS[key] ? key : 'dashboard'); a.classList.toggle('is-active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   document.body.classList.remove('nav-open');
   main.setAttribute('aria-busy', 'true');
@@ -222,7 +223,7 @@ async function dashboard(el) {
   const proposed = isAdmin() ? state.workflows.filter((w) => w.status === 'proposed') : [];
   const joining = isAdmin() ? [...state.people.values()].filter((p) => p.status === 'pending') : [];
   const done = new Set(answered.map((a) => a.form_id));
-  const toAnswer = openForms.filter((f) => !done.has(f.id) && (!f.closes_at || f.closes_at > now));
+  const toAnswer = readOnly() ? [] : openForms.filter((f) => !done.has(f.id) && (!f.closes_at || f.closes_at > now));
   const myDue = due.filter((d) => d.mine && d.kind !== 'Form closes');
   const late = myDue.filter((d) => dueState(d.day) === 'late');
   const livePrograms = progs.filter((p) => !['done', 'cancelled'].includes(p.status));
