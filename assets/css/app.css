@@ -191,7 +191,8 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 .tile-note { font-size: .84rem; color: var(--muted); }
 .dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
 .dash .block { margin-top: 1.4rem; }
-@media (max-width: 760px) { .dash { grid-template-columns: minmax(0, 1fr); } }
+/* Two columns only when each one is wide enough for a date, a title and its tags side by side. */
+@media (max-width: 1180px) { .dash { grid-template-columns: minmax(0, 1fr); } }
 
 /* Meters */
 .progress, .meter { height: 8px; border-radius: 999px; background: var(--mute-bg); overflow: hidden; margin: .5rem 0 .2rem; }
@@ -472,6 +473,10 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 .switch { min-height: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .side-signout { display: none; width: 100%; margin-top: .6rem; justify-content: center; }
 .demo-short { display: none; }
+.btn-sm { min-height: 32px; padding: .2rem .7rem; font-size: .82rem; }
+.live { flex-wrap: nowrap; }
+.live-text { flex: 1; min-width: 0; }
+.live-btn { flex: none; }
 @media (max-width: 900px) {
   .top-brand { display: inline-flex; }
   .home-link { display: none; }
@@ -484,6 +489,11 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
   .demo-long { display: none; }
   .demo-short { display: inline; }
   .demo-bar { padding-top: .4rem; padding-bottom: .4rem; font-size: .84rem; }
+  .live-more { display: none; }
+  .tiles { grid-auto-rows: 1fr; }
+  .tile-label { font-size: .7rem; }
+  .tile-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .main { padding-top: 1.1rem; padding-bottom: 2rem; }
 }
 @media (max-width: 350px) { .switch-label { display: none; } }
 
