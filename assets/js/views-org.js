@@ -1,10 +1,6 @@
 // ISRK portal — org chart, teams and sub-teams, members, organisations, admin console.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar,
-  formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin,
-  LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast,
-} from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin, LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg, real, saveDemoSettings, squarePhoto, savePhoto, modal, toast, adminCan, SECTION_LEVELS, saveSectionAccess, saveAdminPower } from './core.js';
 import { exportPanel } from './views-export.js';
 
 // ---------------------------------------------------------------------------
@@ -33,11 +29,12 @@ export async function orgchart(el) {
         { name: 'sort', label: 'Order within its row', type: 'number', value: p ? p.sort : rows.filter((r) => r.tier === t).length + 1, required: true }],
       onSubmit: async (v) => { await q(p ? sb.from('org_positions').update(v).eq('id', p.id) : sb.from('org_positions').insert(v)); redraw(); } });
   };
-  const tools = (p) => (isAdmin() ? h('span', { class: 'org-tools' },
+  const mayEdit = adminCan('org_chart');
+  const tools = (p) => (mayEdit ? h('span', { class: 'org-tools' },
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${p.title}`, onclick: () => edit(p) }, icon('pencil', 15)),
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove ${p.title}`, onclick: () => confirmAction(`Remove “${p.title}”?`, 'This cannot be undone.', 'Remove',
       async () => { await q(sb.from('org_positions').delete().eq('id', p.id)); redraw(); }) }, icon('trash', 15))) : null);
-  const adder = (tier, label) => (isAdmin() ? h('button', { type: 'button', class: 'btn btn-ghost org-add', onclick: () => edit(null, tier) }, icon('plus', 15), label) : null);
+  const adder = (tier, label) => (mayEdit ? h('button', { type: 'button', class: 'btn btn-ghost org-add', onclick: () => edit(null, tier) }, icon('plus', 15), label) : null);
   const node = (p) => {
     const name = holder(p);
     const member = p.holder_profile_id ? person(p.holder_profile_id) : null;
@@ -48,21 +45,20 @@ export async function orgchart(el) {
   const of = (tier) => rows.filter((r) => r.tier === tier);
   const board = of('board');
   const tierRow = (tier, label, addLabel) => [h('div', { class: 'org-link', 'aria-hidden': 'true' }),
-    h('section', { class: 'org-tier', 'aria-label': label }, h('h2', { class: 'org-label' }, label),
+    h('section', { class: 'org-level', 'aria-label': label }, h('h2', { class: 'org-label' }, label),
       h('div', { class: 'org-row' }, of(tier).length ? of(tier).map(node) : h('p', { class: 'muted' }, 'Nobody listed yet.')), adder(tier, addLabel))];
   const repList = (tier, label, addLabel) => h('div', null, h('h3', null, label),
     of(tier).length ? h('ul', { class: 'org-reps-list' }, of(tier).map((p) => h('li', null, h('span', { class: 'org-area' }, p.title),
       h('span', { class: holder(p) ? 'org-rep' : 'org-rep muted' }, p.holder_profile_id && person(p.holder_profile_id) ? avatar(holder(p), person(p.holder_profile_id), 'sm') : null,
         holder(p) || 'Vacant', p.note ? ` · ${p.note}` : ''), tools(p))))
       : h('p', { class: 'muted' }, 'Nobody listed yet.'), adder(tier, addLabel));
-  page(el, { title: 'Org chart', lead: isAdmin() ? 'Who holds which office. Add, rename or reassign positions as the organisation changes.' : 'Who holds which office.' },
+  page(el, { title: 'Org chart', lead: mayEdit ? 'Who holds which office, level by level. Add, rename or reassign positions as the organisation changes.' : 'Who holds which office, level by level.' },
     h('div', { class: 'org' },
-      h('div', { class: `org-board-wrap${board.length === 2 ? ' is-pair' : ''}` },
-        h('section', { class: 'org-board', 'aria-label': 'Board' }, h('h2', { class: 'org-label' }, 'Board'), h('div', { class: 'org-row' }, board.map(node)), adder('board', 'Add to the Board'))),
+      h('section', { class: 'org-level org-board', 'aria-label': 'Board' }, h('h2', { class: 'org-label' }, 'Board'), h('div', { class: 'org-row' }, board.map(node)), adder('board', 'Add to the Board')),
       tierRow('vice_president', 'Vice Presidents', 'Add a Vice President'),
       tierRow('executive_secretary', 'Executive Secretaries', 'Add an Executive Secretary'),
       h('div', { class: 'org-link', 'aria-hidden': 'true' }),
-      h('section', { class: 'org-reps', 'aria-label': 'Representatives' }, h('h2', { class: 'org-label' }, 'Representatives'),
+      h('section', { class: 'org-level org-reps', 'aria-label': 'Representatives' }, h('h2', { class: 'org-label' }, 'Representatives'),
         h('p', { class: 'muted org-reps-lead' }, 'University and regional representatives serve the whole organisation.'),
         h('div', { class: 'org-reps-grid' }, repList('university_representative', 'By university', 'Add a university'), repList('regional_representative', 'By place', 'Add a place')))));
 }
@@ -241,6 +237,38 @@ export async function organisations(el) {
 // ---------------------------------------------------------------------------
 // Admin console
 // ---------------------------------------------------------------------------
+// A note shown in place of something the superadmin has reserved for superadmins.
+const reserved = (what) => empty(`${what} is reserved for superadmins.`);
+
+// Who sees what: for each section, the lowest level that can open it and whether the Embassy can.
+function accessPanel(redraw) {
+  const mayEdit = adminCan('visibility');
+  const save = (s, minRank, embassy, done) => async () => {
+    if (await attempt(() => saveSectionAccess(s.key, minRank(), embassy()), done)) redraw(); else redraw();
+  };
+  const rows = state.sections.map((s) => {
+    const level = h('select', { 'aria-label': `Who can open ${s.label}`, disabled: !mayEdit }, SECTION_LEVELS.map(([r, l]) => h('option', { value: String(r) }, l)));
+    level.value = String(s.min_rank);
+    const embassy = h('input', { type: 'checkbox', checked: s.embassy, disabled: !mayEdit, 'aria-label': `Show ${s.label} to the Embassy` });
+    level.addEventListener('change', save(s, () => Number(level.value), () => embassy.checked, `${s.label}: ${level.selectedOptions[0].textContent}.`));
+    embassy.addEventListener('change', save(s, () => Number(level.value), () => embassy.checked, `${s.label} is ${embassy.checked ? 'shown to' : 'hidden from'} the Embassy.`));
+    return { s, level, embassy };
+  });
+  return [h('p', { class: 'notice' }, icon('shield', 16), ' Choose who can open each section. A closed section disappears from the menu and returns nothing, however it is asked for. Admins always see every section. The Embassy’s login is read-only; tick a section to let it look.'),
+    mayEdit ? null : h('p', { class: 'notice' }, 'These settings are reserved for superadmins. You can see them, but not change them.'),
+    table([{ label: 'Section', cell: (r) => h('strong', null, r.s.label) }, { label: 'Members who can open it', cell: (r) => r.level },
+      { label: 'Embassy', cell: (r) => h('label', { class: 'check-inline' }, r.embassy, h('span', null, r.s.embassy ? 'Shown' : 'Hidden')) }], rows)];
+}
+
+// What admins may do, chosen by a superadmin.
+function powersPanel(redraw) {
+  const toggle = (p) => { const box = h('input', { id: `power-${p.key}`, type: 'checkbox', checked: p.allowed });
+    box.addEventListener('change', async () => { await attempt(() => saveAdminPower(p.key, box.checked), `${p.label}: ${box.checked ? 'admins allowed' : 'superadmins only'}.`); redraw(); });
+    return h('label', { class: 'check-row', for: `power-${p.key}` }, box, h('span', null, h('strong', null, p.label), h('small', null, p.hint))); };
+  return [h('p', { class: 'notice' }, icon('shield', 16), ' Tick what admins may do. Anything left unticked is reserved for superadmins. Admins can never change, suspend or remove a superadmin, and only the owner can make or remove a superadmin.'),
+    card(null, h('div', { class: 'stack' }, state.powers.map(toggle)))];
+}
+
 export async function admin(el, id, sub) {
   if (!isAdmin()) return page(el, { title: 'Admin' }, empty('This area is for admins.'));
   const tab = sub || 'members';
@@ -248,7 +276,10 @@ export async function admin(el, id, sub) {
   const waiting = rows.filter((r) => r.status === 'pending');
   const redraw = async () => { await loadDirectory(); admin(el, null, tab); };
   let body;
-  if (tab === 'export') body = exportPanel();
+  if (tab === 'export') body = adminCan('exports') ? exportPanel() : reserved('Exporting data');
+  else if (tab === 'access') body = accessPanel(() => { window.dispatchEvent(new Event('isrk:reshell')); admin(el, null, 'access'); });
+  else if (tab === 'powers') body = powersPanel(() => admin(el, null, 'powers'));
+  else if (tab === 'demo' && !adminCan('demo')) body = reserved('Changing the Demo settings');
   else if (tab === 'demo') {
     const s = state.settings;
     const box = (id, label, hint, checked) => h('label', { class: 'check-row', for: id }, h('input', { id, type: 'checkbox', checked }), h('span', null, h('strong', null, label), h('small', null, hint)));
@@ -268,7 +299,7 @@ export async function admin(el, id, sub) {
   } else {
     // Levels this admin is allowed to grant (the database enforces the same rule).
     const grantable = LEVELS.filter((l) => (state.me.is_owner ? true : isSuperadmin() ? l.rank < 100 : l.rank < 90));
-    const locked = (r) => r.is_owner || r.id === state.me.id || (levelOf(r.level).rank >= 100 && !state.me.is_owner) || (levelOf(r.level).rank >= 90 && !isSuperadmin());
+    const locked = (r) => !adminCan('members') || r.is_owner || r.id === state.me.id || (levelOf(r.level).rank >= 100 && !state.me.is_owner) || (levelOf(r.level).rank >= 90 && !isSuperadmin());
     const setStatus = (r, status, done) => async () => { if (await attempt(() => rpc('set_member_status', { p_member: r.id, p_status: status }), done)) redraw(); };
     const levelCell = (r) => {
       if (locked(r)) return h('div', { class: 'tags' }, levelBadge(r));
@@ -286,7 +317,7 @@ export async function admin(el, id, sub) {
       { label: 'Level', cell: levelCell }, { label: 'Status', cell: (r) => statusBadge(r.status === 'pending' ? 'pending' : r.status) }, { label: 'Joined', cell: (r) => fmtDate(r.created_at) },
       { label: '', cell: (r) => h('div', { class: 'row-actions' },
         locked(r) || r.status === 'active' ? null : btn(r.status === 'pending' ? 'Approve' : 'Reinstate', setStatus(r, 'active', `${r.full_name} can now use the portal.`), 'primary'),
-        btn('Photo', async () => {
+        !adminCan('photos') || (levelOf(r.level).rank >= 100 && !isSuperadmin()) ? null : btn('Photo', async () => {
           // Read the member's current photo state: they may have changed it since this page was loaded.
           const fresh = state.demo ? person(r.id) : (await q(real.from('profiles').select('id,full_name,photo_at').eq('id', r.id)))[0];
           let changed = false;
@@ -298,7 +329,7 @@ export async function admin(el, id, sub) {
   }
   page(el, { title: 'Admin', lead: state.me.is_owner ? 'You are the owner: you can make anyone a superadmin or an admin.' : isSuperadmin() ? 'You can make members admins, and manage every level below.' : 'You can approve members and manage every level below Admin.',
     actions: [h('a', { class: 'btn', href: '#/approvals//types' }, 'Request types')] },
-  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['demo', 'Demo mode'], ['export', 'Export data'], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
+  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['access', 'Who sees what'], ...(isSuperadmin() ? [['powers', 'Admin permissions']] : []), ['demo', 'Demo mode'], ['export', 'Export data'], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
   tab === 'members' ? h('p', { class: 'notice' }, icon('shield', 16), ` Owner: ${rows.filter((r) => r.is_owner).map((r) => r.full_name).join(', ') || 'not set'}. Support: `, h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email)) : null,
   body);
 }
