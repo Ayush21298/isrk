@@ -250,8 +250,8 @@ async function dashboard(el) {
   ];
   const more = (href, text) => h('p', { class: 'more' }, h('a', { href }, text, icon('arrow', 14)));
   page(el, { title: `Welcome, ${(me.full_name || 'member').split(' ')[0]}`, lead: h('span', { class: 'tags' }, 'You are signed in as', levelBadge(me)) },
-    h('p', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), `Live: updated at ${fmtTime(new Date())}. This page refreshes itself every minute. `,
-      h('button', { type: 'button', class: 'link-btn', onclick: () => window.dispatchEvent(new Event('isrk:refresh')) }, 'Refresh now')),
+    h('p', { class: 'live' }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), h('span', { class: 'live-text' }, `Live: updated at ${fmtTime(new Date())}`, h('span', { class: 'live-more' }, '. This page refreshes itself every minute.')),
+      h('button', { type: 'button', class: 'btn btn-sm live-btn', onclick: () => window.dispatchEvent(new Event('isrk:refresh')) }, icon('refresh', 14), 'Refresh')),
     h('div', { class: 'tiles tiles-6' },
       tile('Waiting for you', waiting.length + proposed.length + joining.length + toAnswer.length, '#/approvals', 'Approvals, registrations and forms'),
       tile('Your deadlines', myDue.length, '#/deadlines', late.length ? `${late.length} overdue` : myDue[0] ? `Next: ${fmtDate(myDue[0].day)}` : 'Nothing assigned to you'),
