@@ -57,7 +57,8 @@ const foreign = (await owner.get(`discussions?select=id&created_by=neq.${member.
 console.log('\nVisitors (not signed in)');
 for (const t of ['profiles?select=id', 'discussions?select=id', 'decisions?select=id', 'requests?select=id', 'finance_entries?select=id', 'audit_log?select=id',
   'teams?select=id', 'organisations?select=id', 'org_positions?select=id', 'comments?select=id', 'mous?select=id', 'groups?select=id', 'sns_posts?select=id', 'workflows?select=id', 'votes?select=voter_id',
-  'voc_items?select=id', 'voc_support?select=item_id', 'portal_settings?select=id'])
+  'voc_items?select=id', 'voc_support?select=item_id', 'portal_settings?select=id', 'meetings?select=id', 'meeting_actions?select=id', 'forms?select=id', 'form_responses?select=id',
+  'form_respondents?select=form_id', 'documents?select=id', 'document_versions?select=id', 'programs?select=id', 'program_items?select=id', 'program_resources?select=id'])
   await denied(`cannot read ${t.split('?')[0]}`, () => anon.get(t));
 await allowed('see only published public posts', () => anon.get('posts?select=status,audience'), (r) => r.length > 0 && r.every((p) => p.status === 'published' && p.audience === 'public'));
 await allowed('see only scheduled public events', () => anon.get('events?select=status,audience'), (r) => r.every((e) => ['scheduled', 'completed'].includes(e.status) && e.audience === 'public'));
@@ -184,6 +185,110 @@ await denied('a visitor cannot upload a photo', async () => {
   if (!res.ok) throw new Error(`${res.status} refused`);
   return [{ uploaded: true }];
 });
+
+const tester = await as('testuser');
+const vp = await as('vp');
+const one = async (who, path) => (await who.get(path))[0];
+
+console.log('\nMeetings and minutes');
+const mPub = await one(owner, 'meetings?select=id,title&status=eq.published&kind=eq.committee');
+const mDraft = await one(owner, 'meetings?select=id&status=eq.draft');
+const aTester = await one(owner, `meeting_actions?select=id,meeting_id&owner_id=eq.${tester.id}&meeting_id=eq.${mPub.id}`);
+const aOther = await one(owner, `meeting_actions?select=id&owner_id=eq.${rep.id}&meeting_id=eq.${mPub.id}`);
+await allowed('a member reads published minutes', () => member.get(`meetings?select=id&id=eq.${mPub.id}`), (r) => r.length === 1);
+await denied('a member cannot read draft minutes', () => member.get(`meetings?select=id&id=eq.${mDraft.id}`));
+await denied('a waiting applicant cannot read minutes', () => pending.get('meetings?select=id'));
+await denied('a member cannot record an organisation-wide meeting', () => member.post('meetings', { title: 'x' }));
+await denied("a member cannot edit someone else's minutes", () => member.patch(`meetings?id=eq.${mPub.id}&select=id`, { minutes: 'changed' }));
+await denied('a member cannot unpublish minutes', () => member.patch(`meetings?id=eq.${mPub.id}&select=id`, { status: 'draft' }));
+await denied('a member cannot delete minutes', () => member.del(`meetings?id=eq.${mPub.id}`));
+await denied('a member cannot add an action item to a meeting they do not keep', () => member.post('meeting_actions', { meeting_id: mPub.id, title: 'x' }));
+await denied("a member cannot change another member's action item", () => member.patch(`meeting_actions?id=eq.${aOther.id}&select=id`, { status: 'done' }));
+await allowed('the owner of an action item can mark it done', () => tester.patch(`meeting_actions?id=eq.${aTester.id}&select=id`, { status: 'done' }), (r) => r.length === 1);
+await tester.patch(`meeting_actions?id=eq.${aTester.id}&select=id`, { status: 'open' });
+await denied('a member cannot remove an action item', () => member.del(`meeting_actions?id=eq.${aOther.id}`));
+await allowed('a member can comment on minutes they can see', async () => { const c = await member.post('comments', { entity: 'meeting', entity_id: mPub.id, body: 'Noted.' }); await member.del(`comments?id=eq.${c[0].id}`); });
+await denied('a member cannot comment on draft minutes', () => member.post('comments', { entity: 'meeting', entity_id: mDraft.id, body: 'x' }));
+
+console.log('\nForms and surveys');
+const fReg = await one(owner, 'forms?select=id,fields&kind=eq.registration');
+const fAnon = await one(owner, 'forms?select=id&anonymous=eq.true');
+const fVol = await one(owner, 'forms?select=id&title=like.Volunteers*');
+const fClosed = await one(owner, 'forms?select=id&status=eq.closed');
+const fDraft = await one(owner, 'forms?select=id&status=eq.draft');
+await denied('a member cannot read a draft form', () => member.get(`forms?select=id&id=eq.${fDraft.id}`));
+await denied('a member cannot create an organisation-wide form', () => member.post('forms', { title: 'x', fields: [] }));
+await denied("a member cannot change someone else's form", () => member.patch(`forms?id=eq.${fReg.id}&select=id`, { status: 'closed' }));
+await denied('a member cannot delete a form', () => member.del(`forms?id=eq.${fReg.id}`));
+await denied('answers cannot be written straight into the table', () => member.post('form_responses', { form_id: fReg.id, answers: { attend: 'Yes' } }));
+await allowed('a member reads only their own answer', () => member.get(`form_responses?select=respondent_id&form_id=eq.${fReg.id}`), (r) => r.length === 1 && r[0].respondent_id === member.id);
+await allowed("a form's owner reads every answer", () => rep.get(`form_responses?select=id&form_id=eq.${fReg.id}`), (r) => r.length === 5);
+await allowed('answers to an anonymous form carry no names, even for its owner and admins', async () => [...await es.get(`form_responses?select=respondent_id&form_id=eq.${fAnon.id}`), ...await owner.get(`form_responses?select=respondent_id&form_id=eq.${fAnon.id}`)],
+  (r) => r.length === 8 && r.every((x) => x.respondent_id === null));
+await allowed('nobody can list who answered an anonymous form', () => owner.get(`form_respondents?select=profile_id&form_id=eq.${fAnon.id}`), (r) => r.every((x) => x.profile_id === owner.id));
+await denied('a member cannot delete an answer', () => member.del(`form_responses?form_id=eq.${fReg.id}`));
+await denied('a required question cannot be skipped', () => tester.rpc('submit_form', { p_form: fReg.id, p_answers: { guests: '2' } }));
+await denied('a choice that is not on the list is refused', () => tester.rpc('submit_form', { p_form: fReg.id, p_answers: { attend: 'Yes', meal: 'Steak' } }));
+await allowed('a question hidden by its condition is not required', () => tester.rpc('submit_form', { p_form: fReg.id, p_answers: { attend: 'No', meal: 'Steak' } }), (r) => typeof r === 'string');
+await allowed('...and its answer is not stored', () => tester.get(`form_responses?select=answers&form_id=eq.${fReg.id}`), (r) => r.length === 1 && !('meal' in r[0].answers) && r[0].answers.attend === 'No');
+await allowed('an answer can be changed while the form allows it', async () => { await tester.rpc('submit_form', { p_form: fReg.id, p_answers: { attend: 'Yes', meal: 'Vegan', guests: '1' } }); return tester.get(`form_responses?select=answers&form_id=eq.${fReg.id}`); },
+  (r) => r.length === 1 && r[0].answers.meal === 'Vegan');
+await denied('an anonymous form cannot be answered twice', () => member.rpc('submit_form', { p_form: fAnon.id, p_answers: { overall: '1' } }));
+await denied('a closed form takes no answers', () => embassy.rpc('submit_form', { p_form: fClosed.id, p_answers: { day: 'Monday' } }));
+await denied('a waiting applicant cannot answer a form', () => pending.rpc('submit_form', { p_form: fReg.id, p_answers: { attend: 'No' } }));
+await denied('a visitor cannot answer a form', () => anon.rpc('submit_form', { p_form: fReg.id, p_answers: { attend: 'No' } }));
+await denied("results kept for the owners are refused to others", () => member.rpc('form_results', { p_form: fVol.id }));
+const fNew = (await rep.post('forms', { title: 'Check: results for respondents', status: 'open', results_to: 'respondents', fields: [{ id: 'ok', type: 'yesno', label: 'OK?', required: true }] }))[0];
+await denied('results for respondents are refused until you answer', () => member.rpc('form_results', { p_form: fNew.id }));
+await allowed('...and shown once you have', async () => { await member.rpc('submit_form', { p_form: fNew.id, p_answers: { ok: 'Yes' } }); return member.rpc('form_results', { p_form: fNew.id }); }, (r) => r.total === 1 && r.fields.ok.counts.Yes === 1);
+await rep.del(`forms?id=eq.${fNew.id}`);
+await allowed('results open to respondents are shown after answering', () => member.rpc('form_results', { p_form: fReg.id }), (r) => r.total === 6 && r.fields.attend.counts.Yes === 5);
+await denied('a form cannot be made anonymous or named after it is created', () => rep.patch(`forms?id=eq.${fReg.id}&select=id`, { anonymous: true }));
+await denied('questions without choices are refused', () => rep.patch(`forms?id=eq.${fReg.id}&select=id`, { fields: [{ id: 'a', type: 'choice', label: 'Pick', options: [] }] }));
+
+console.log('\nDocuments');
+const dGuide = await one(owner, 'documents?select=id,version&kind=eq.guide');
+const dScript = await one(owner, 'documents?select=id&kind=eq.script');
+const dDraft = await one(owner, 'documents?select=id&status=eq.draft');
+await denied('a member cannot read a leadership draft', () => member.get(`documents?select=id&id=eq.${dDraft.id}`));
+await denied('a member cannot add an organisation-wide document', () => member.post('documents', { title: 'x' }));
+await allowed('a document open to its audience can be edited by a member, and keeps the old version', async () => {
+  await member.patch(`documents?id=eq.${dGuide.id}&select=id`, { body: 'Edited by a member.' });
+  return [await one(owner, `documents?select=version,updated_by&id=eq.${dGuide.id}`), await owner.get(`document_versions?select=version&document_id=eq.${dGuide.id}`)];
+}, ([d, v]) => d.version === dGuide.version + 1 && d.updated_by === member.id && v.length === dGuide.version);
+await denied('...but that member cannot change its sharing settings', () => member.patch(`documents?id=eq.${dGuide.id}&select=id`, { editors: 'owners' }));
+await denied('...or archive it', () => member.patch(`documents?id=eq.${dGuide.id}&select=id`, { status: 'archived' }));
+await denied('a document kept for its owners cannot be edited by others', () => member.patch(`documents?id=eq.${dScript.id}&select=id`, { body: 'x' }));
+await allowed('its second owner can edit it', () => tester.patch(`documents?id=eq.${dScript.id}&select=id`, { folder: 'Events' }), (r) => r.length === 1);
+await denied('a member cannot delete a document', () => member.del(`documents?id=eq.${dGuide.id}`));
+await denied('the history cannot be rewritten', () => member.post('document_versions', { document_id: dGuide.id, version: 9, title: 'x', body: 'x', saved_at: new Date().toISOString() }));
+await denied('the history cannot be deleted', () => owner.del(`document_versions?document_id=eq.${dGuide.id}`));
+
+console.log('\nPrograms');
+const prog = await one(owner, 'programs?select=id&status=eq.rehearsal');
+const itMember = await one(owner, `program_items?select=id&program_id=eq.${prog.id}&owner_id=eq.${member.id}`);
+const itOther = await one(owner, `program_items?select=id&program_id=eq.${prog.id}&owner_id=eq.${es.id}`);
+const resOther = await one(owner, `program_resources?select=id&program_id=eq.${prog.id}&owner_id=eq.${vp.id}`);
+await denied('a member cannot create an organisation-wide program', () => member.post('programs', { title: 'x' }));
+await denied("a member cannot change someone else's program", () => member.patch(`programs?id=eq.${prog.id}&select=id`, { status: 'done' }));
+await denied('a member cannot add a part to the running order', () => member.post('program_items', { program_id: prog.id, title: 'x' }));
+await allowed('the owner of a part can update it', () => member.patch(`program_items?id=eq.${itMember.id}&select=id`, { status: 'ready' }), (r) => r.length === 1);
+await allowed('someone assigned to a part can update it', () => tester.patch(`program_items?id=eq.${itMember.id}&select=id`, { status: 'in_progress' }), (r) => r.length === 1);
+await denied("a member cannot update someone else's part", () => member.patch(`program_items?id=eq.${itOther.id}&select=id`, { status: 'ready' }));
+await denied('a member cannot remove a part', () => member.del(`program_items?id=eq.${itMember.id}`));
+let offered;
+await allowed('a member can offer material for a program', async () => { offered = await member.post('program_resources', { program_id: prog.id, title: 'Spare speaker', kind: 'equipment' }); return offered; }, (r) => r.length === 1);
+await denied("a member cannot change someone else's material", () => member.patch(`program_resources?id=eq.${resOther.id}&select=id`, { status: 'ready' }));
+await denied("a member cannot remove someone else's material", () => member.del(`program_resources?id=eq.${resOther.id}`));
+await allowed('...but can remove what they added', () => member.del(`program_resources?id=eq.${offered[0].id}`), (r) => r.length === 1);
+await denied('a waiting applicant cannot read programs', () => pending.get('programs?select=id'));
+
+console.log('\nExports');
+await denied('a member cannot record an export', () => member.rpc('log_export', { p_format: 'xlsx', p_sections: ['Members'] }));
+await denied('the Executive Secretary cannot record an export', () => es.rpc('log_export', { p_format: 'csv', p_sections: ['Members'] }));
+await denied('an unknown format is refused', () => test.rpc('log_export', { p_format: 'exe', p_sections: [] }));
+await allowed('an admin export is written to the activity log', async () => { await test.rpc('log_export', { p_format: 'json', p_sections: ['Members', 'Finance'] }); return owner.get('audit_log?select=summary&action=eq.export'); }, (r) => r.length === 1 && r[0].summary === 'JSON: Members, Finance');
+await denied('a member cannot list member emails for an export', () => member.rpc('admin_members', {}));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
