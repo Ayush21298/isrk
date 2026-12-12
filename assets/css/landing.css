@@ -53,8 +53,10 @@ body { background: var(--card); }
 .band h2 { font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.9rem); letter-spacing: -.025em; }
 .overline { margin: 0 0 .5rem; font-size: .74rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--navy); }
 .band-lead { margin: .6rem 0 1.8rem; color: var(--muted); max-width: 64ch; font-size: 1.03rem; }
-.hero-points { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
-.hero-points li { padding: .3rem .8rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--card); font-size: .84rem; font-weight: 500; color: var(--text); }
+.hero-points { display: grid; gap: .55rem; list-style: none; margin: 1.7rem 0 0; padding: 1.2rem 0 0; border-top: 1px solid var(--line); }
+.hero-points li { display: flex; align-items: flex-start; gap: .6rem; font-size: .95rem; color: var(--text); }
+.hero-points svg { flex: none; margin-top: .12rem; padding: 2px; border-radius: 50%; background: var(--navy); color: var(--on-primary); }
+.hero-points strong { color: var(--ink); font-weight: 600; }
 /* What's inside: one block per menu group, a heading on the left and its sections on the right. */
 .group { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem 2.2rem; padding: 1.6rem 0; border-top: 1px solid var(--line); }
 .group:first-of-type { border-top: 0; padding-top: .2rem; }
