@@ -1,0 +1,312 @@
+// ISRK portal — core: data client, session state and UI building blocks.
+// Copyright (c) Ayush Patel. All rights reserved.
+
+export const cfg = window.ISRK_CONFIG;
+export const configured = Boolean(cfg.apiUrl && cfg.apiKey);
+export const sb = configured
+  ? window.supabase.createClient(cfg.apiUrl, cfg.apiKey, { auth: { storageKey: 'isrk-auth' } })
+  : null;
+
+export const LEVELS = [
+  ['superadmin', 'Superadmin', 100], ['admin', 'Admin', 90], ['president', 'President', 80],
+  ['vice_president', 'Vice President', 70], ['executive_secretary', 'Executive Secretary', 60],
+  ['representative', 'Representative', 50], ['embassy', 'Embassy', 40], ['member', 'Everyone', 10],
+].map(([key, label, rank]) => ({ key, label, rank }));
+export const levelOf = (key) => LEVELS.find((l) => l.key === key) || { key, label: key, rank: 0 };
+export const AUDIENCES = [
+  [10, 'Everyone'], [40, 'Embassy and above'], [50, 'Representatives and above'],
+  [60, 'Leadership (Executive Secretary and above)'], [90, 'Admins only'],
+];
+export const audienceLabel = (rank) => (AUDIENCES.find(([r]) => r === rank) || [0, 'Everyone'])[1];
+
+export const state = { session: null, me: null, people: new Map(), teams: [], orgs: [], workflows: [] };
+export const myRank = () => (state.me && state.me.status === 'active' ? levelOf(state.me.level).rank : 0);
+export const isAdmin = () => myRank() >= 90;
+export const isSuperadmin = () => myRank() >= 100;
+
+// Unwraps a Supabase result, turning an API error into an exception.
+export async function q(request) {
+  const { data, error } = await request;
+  if (error) throw new Error(error.message || 'Something went wrong.');
+  return data;
+}
+export const rpc = (fn, params) => q(sb.rpc(fn, params));
+
+const PROFILE_COLUMNS = 'id,full_name,affiliation,city,bio,level,is_owner,status,created_at';
+export async function loadMe() {
+  const rows = await q(sb.from('profiles').select(PROFILE_COLUMNS).eq('id', state.session.user.id));
+  state.me = rows[0] || null;
+  return state.me;
+}
+export async function loadDirectory() {
+  const people = new Map();
+  for (let from = 0; ; from += 1000) {
+    const rows = await q(sb.from('profiles').select(PROFILE_COLUMNS).order('full_name').range(from, from + 999));
+    rows.forEach((p) => people.set(p.id, p));
+    if (rows.length < 1000) break;
+  }
+  state.people = people;
+  [state.teams, state.orgs, state.workflows] = await Promise.all([
+    q(sb.from('teams').select('*').order('name')),
+    q(sb.from('organisations').select('*').order('name')),
+    q(sb.from('workflows').select('*').order('created_at')),
+  ]);
+}
+export const person = (id) => state.people.get(id);
+export const personName = (id) => (person(id) && person(id).full_name) || 'Former member';
+export const team = (id) => state.teams.find((t) => t.id === id);
+export const org = (id) => state.orgs.find((o) => o.id === id);
+export const workflowByKey = (key) => state.workflows.find((w) => w.key === key);
+export const inTeam = (teamId, memberships) => memberships.some((m) => m.team_id === teamId && m.profile_id === state.me.id);
+
+// ---------------------------------------------------------------------------
+// DOM
+// ---------------------------------------------------------------------------
+export function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'value') el.value = v;
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  append(el, kids);
+  return el;
+}
+function append(el, kids) {
+  for (const kid of kids) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    if (Array.isArray(kid)) append(el, kid);
+    else el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+}
+export const clear = (el) => { el.replaceChildren(); return el; };
+
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  megaphone: 'M3 10v4h3l8 5V5L6 10H3zM18 9a4 4 0 010 6',
+  chat: 'M4 5h16v11H9l-5 4V5z',
+  vote: 'M4 4h16v16H4zM8 12l3 3 5-6',
+  stamp: 'M9 3h6v3l-1 5h4v5H6v-5h4L9 6V3zM5 20h14',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  wallet: 'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l2-3h12v3M16 13h2',
+  share: 'M7 12a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM22 5a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM22 19a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM7 11l10-5M7 13l10 5',
+  users: 'M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM21 20v-2a4 4 0 00-3-3.8M16 3.2a3.5 3.5 0 010 6.6',
+  tree: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
+  team: 'M12 11a3 3 0 100-6 3 3 0 000 6zM5 20a7 7 0 0114 0M4 9a2 2 0 100-4M20 9a2 2 0 100-4',
+  idcard: 'M3 5h18v14H3zM8 12a2 2 0 100-4 2 2 0 000 4zM5 16a3 3 0 016 0M14 9h4M14 13h4',
+  building: 'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M17 13h0M17 17h0M2 21h20',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4',
+  plus: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  logout: 'M9 4H5v16h4M15 8l4 4-4 4M19 12H9',
+  check: 'M5 12l5 5 9-10',
+  clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  pin: 'M9 3h6l-1 6 3 3H7l3-3-1-6zM12 12v9',
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+};
+export function icon(name, size = 18) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+    'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'icon' })) svg.setAttribute(k, v);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name] || ICONS.file);
+  svg.append(path);
+  return svg;
+}
+
+// ---------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------
+const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const asDate = (v) => (typeof v === 'string' && v.length === 10 ? new Date(v + 'T00:00:00') : new Date(v));
+export const fmtDate = (v) => (v ? dateFmt.format(asDate(v)) : '');
+export const fmtDay = (v) => (v ? dayFmt.format(asDate(v)) : '');
+export const fmtTime = (v) => (v ? timeFmt.format(new Date(v)) : '');
+export const fmtDateTime = (v) => (v ? `${dayFmt.format(new Date(v))}, ${timeFmt.format(new Date(v))}` : '');
+export const fmtMoney = (n, currency = 'KRW') => new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: currency === 'KRW' ? 0 : 2 }).format(n || 0);
+export const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const toLocalInput = (v) => { if (!v) return ''; const d = new Date(v); return `${isoDay(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export function ago(v) {
+  const mins = Math.round((Date.now() - new Date(v).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1440) return `${Math.round(mins / 60)} h ago`;
+  if (mins < 43200) return `${Math.round(mins / 1440)} d ago`;
+  return fmtDate(v);
+}
+export const safeUrl = (v) => (/^https?:\/\//i.test(v || '') ? v : null);
+export const extLink = (url, text) => (safeUrl(url)
+  ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text || url)
+  : (text || url || ''));
+
+// ---------------------------------------------------------------------------
+// Components
+// ---------------------------------------------------------------------------
+const TONES = {
+  draft: 'muted', proposed: 'warn', pending: 'warn', in_review: 'warn', planned: 'muted', maybe: 'muted',
+  published: 'good', approved: 'good', active: 'good', scheduled: 'good', registered: 'good', done: 'good', going: 'good', open: 'info',
+  in_progress: 'info', posted: 'info', completed: 'muted', closed: 'muted', ended: 'muted', archived: 'muted', retired: 'muted', withdrawn: 'muted',
+  rejected: 'bad', cancelled: 'bad', blocked: 'bad', suspended: 'bad', declined: 'bad',
+};
+const LABELS = { in_review: 'In review', in_progress: 'In progress', pending: 'Waiting' };
+export const statusLabel = (s) => LABELS[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+export const badge = (text, tone = 'muted') => h('span', { class: `badge badge-${tone}` }, text);
+export const statusBadge = (s) => badge(statusLabel(s), TONES[s] || 'muted');
+export const levelBadge = (p) => [
+  h('span', { class: `badge badge-level${levelOf(p.level).rank >= 90 ? ' badge-level-admin' : ''}` }, levelOf(p.level).label),
+  p.is_owner ? h('span', { class: 'badge badge-owner' }, 'Owner') : null,
+];
+export const btn = (label, onclick, kind = 'default', iconName) =>
+  h('button', { type: 'button', class: `btn btn-${kind}`, onclick }, iconName ? icon(iconName, 16) : null, label);
+export const empty = (text, action) => h('div', { class: 'empty' }, h('p', null, text), action || null);
+export const avatar = (name) => h('span', { class: 'avatar', 'aria-hidden': 'true' },
+  (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''));
+export const meta = (...parts) => h('p', { class: 'meta' }, parts.filter(Boolean).flatMap((p, i) => (i ? [' · ', p] : [p])));
+export const paragraphs = (text) => (text || '').split(/\n{2,}/).filter((t) => t.trim()).map((t) => h('p', null, t));
+
+export function page(el, { title, lead, actions, back }, ...body) {
+  clear(el).append(...[
+    back ? h('a', { class: 'back', href: back[0] }, icon('left', 16), back[1]) : null,
+    h('header', { class: 'page-head' },
+      h('div', null, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null),
+      actions && actions.filter(Boolean).length ? h('div', { class: 'page-actions' }, actions) : null),
+    ...body.flat()].filter(Boolean));
+  document.title = `${typeof title === 'string' ? title : 'ISRK'} · ISRK Portal`;
+}
+export const section = (title, ...body) => h('section', { class: 'block' }, title ? h('h2', null, title) : null, body);
+export const card = (attrs, ...body) => h('article', { class: 'card', ...(attrs || {}) }, body);
+
+export function tabs(items, active, onPick) {
+  return h('div', { class: 'tabs', role: 'tablist' }, items.map(([key, label, count]) =>
+    h('button', { type: 'button', role: 'tab', class: key === active ? 'tab is-active' : 'tab', 'aria-selected': String(key === active), onclick: () => onPick(key) },
+      label, count ? h('span', { class: 'count' }, count) : null)));
+}
+
+export function table(columns, rows, onRow) {
+  return h('div', { class: 'table-wrap' }, h('table', null,
+    h('thead', null, h('tr', null, columns.map((c) => h('th', { class: c.num ? 'num' : null }, c.label)))),
+    h('tbody', null, rows.map((r) => h('tr', onRow ? { class: 'is-link', tabindex: '0', onclick: () => onRow(r), onkeydown: (e) => { if (e.key === 'Enter') onRow(r); } } : null,
+      columns.map((c) => h('td', { class: c.num ? 'num' : null, 'data-label': c.label }, c.cell(r))))))));
+}
+
+let toastTimer;
+export function toast(text, tone = 'good') {
+  let el = document.getElementById('toast');
+  if (!el) { el = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(el); }
+  el.className = `toast toast-${tone} is-shown`;
+  el.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-shown'), tone === 'bad' ? 7000 : 3500);
+}
+// Runs an action, reporting failure as a toast. Returns true on success.
+export async function attempt(fn, done) {
+  try { await fn(); if (done) toast(done); return true; } catch (e) { toast(e.message, 'bad'); return false; }
+}
+
+export function modal(title, body, { wide } = {}) {
+  const dialog = h('dialog', { class: wide ? 'modal modal-wide' : 'modal', 'aria-label': title },
+    h('header', { class: 'modal-head' }, h('h2', null, title),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dialog.close() }, icon('x'))),
+    h('div', { class: 'modal-body' }, body));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+// Form in a dialog. `fields`: { name, label, type, value, required, options, hint, rows, render, read }.
+// Resolves when onSubmit succeeds; the dialog stays open (with the error) when it throws.
+export function formModal({ title, fields, submit = 'Save', onSubmit, intro, wide }) {
+  const controls = {};
+  const rows = fields.filter(Boolean).map((f) => {
+    const id = `f-${f.name}`;
+    let control;
+    if (f.type === 'custom') {
+      control = f.render();
+      controls[f.name] = () => f.read();
+      return h('div', { class: 'field' }, h('span', { class: 'label' }, f.label), control, f.hint ? h('small', null, f.hint) : null);
+    }
+    if (f.type === 'textarea') control = h('textarea', { id, rows: f.rows || 4, required: f.required }, f.value || '');
+    else if (f.type === 'select') {
+      control = h('select', { id, required: f.required }, f.options.map(([v, label]) => h('option', { value: v }, label)));
+      control.value = f.value === undefined || f.value === null ? '' : String(f.value);
+    } else if (f.type === 'checkbox') {
+      control = h('input', { id, type: 'checkbox', checked: Boolean(f.value) });
+      controls[f.name] = () => control.checked;
+      return h('label', { class: 'field field-check', for: id }, control, h('span', null, f.label, f.hint ? h('small', null, f.hint) : null));
+    } else {
+      control = h('input', { id, type: f.type || 'text', required: f.required, min: f.min, max: f.max, step: f.step, placeholder: f.placeholder, autocomplete: f.autocomplete || 'off' });
+      control.value = f.value === undefined || f.value === null ? '' : f.value;
+    }
+    controls[f.name] = () => {
+      const v = control.value.trim();
+      if (v === '') return f.type === 'number' || f.type === 'date' || f.type === 'datetime-local' || f.nullable ? null : '';
+      if (f.type === 'number') return Number(v);
+      if (f.type === 'datetime-local') return new Date(v).toISOString();
+      return f.numeric ? Number(v) : v;
+    };
+    return h('div', { class: 'field' }, h('label', { for: id }, f.label, f.required ? null : h('span', { class: 'optional' }, ' (optional)')), control, f.hint ? h('small', null, f.hint) : null);
+  });
+  const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const button = h('button', { type: 'submit', class: 'btn btn-primary' }, submit);
+  let dialog;
+  const form = h('form', { class: 'form', onsubmit: async (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries(Object.entries(controls).map(([k, read]) => [k, read()]));
+    button.disabled = true; error.hidden = true;
+    try { await onSubmit(values); dialog.close(); } catch (err) { error.textContent = err.message; error.hidden = false; } finally { button.disabled = false; }
+  } }, intro ? h('p', { class: 'form-intro' }, intro) : null, rows, error,
+  h('div', { class: 'form-actions' }, h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Cancel'), button));
+  dialog = modal(title, form, { wide });
+  return dialog;
+}
+
+export function confirmAction(title, text, label, onConfirm, { note } = {}) {
+  return formModal({ title, intro: text, submit: label,
+    fields: note ? [{ name: 'note', label: note, type: 'textarea', rows: 3 }] : [],
+    onSubmit: (v) => onConfirm(v.note || '') });
+}
+
+// A repeating list of small rows (used for approval lines, form questions and vote options).
+export function listBuilder(initial, makeRow, addLabel) {
+  const list = h('div', { class: 'builder' });
+  const rows = [];
+  const add = (value) => {
+    const row = makeRow(value);
+    const el = h('div', { class: 'builder-row' }, row.el,
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remove', onclick: () => { rows.splice(rows.indexOf(row), 1); el.remove(); } }, icon('x', 16)));
+    rows.push(row); list.append(el);
+  };
+  initial.forEach(add);
+  return { el: h('div', null, list, btn(addLabel, () => add(), 'ghost', 'plus')), read: () => rows.map((r) => r.read()).filter(Boolean) };
+}
+
+export const go = (path) => { location.hash = `#/${path}`; };
+export const options = (rows, label = (r) => r.name, none) => [...(none ? [['', none]] : []), ...rows.map((r) => [r.id, label(r)])];
+export const peopleOptions = (none) => options([...state.people.values()].filter((p) => p.status === 'active'), (p) => p.full_name || 'Unnamed member', none);
+export const audienceOptions = () => AUDIENCES.filter(([r]) => r <= myRank()).map(([r, l]) => [String(r), l]);
+export const myTeams = (memberships) => state.teams.filter((t) => !t.archived && (myRank() >= 60 || inTeam(t.id, memberships)));
+
+// Sends a saved record (post, MoU, event, finance entry, social post) along its approval line.
+export async function submitForApproval(kind, id, title) {
+  const w = workflowByKey(kind);
+  if (!w) throw new Error('No approval line is registered for this.');
+  return rpc('submit_request', { p_workflow: w.id, p_title: title, p_details: '', p_data: {}, p_entity_id: id });
+}
+export const lineSummary = (steps) => (steps || []).map((s) => levelOf(s.level).label).join(' → ');
