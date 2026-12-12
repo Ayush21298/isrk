@@ -19,10 +19,6 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select coalesce(app.my_level() = 'embassy', false)
 $$;
 
-update public.levels
-   set description = 'Embassy of India liaison. Read-only: sees what is going on, and changes nothing.'
- where key = 'embassy';
-
 -- Observers see everything that is published to President level or below,
 -- whichever team it belongs to. Drafts and admin-only records stay private.
 create or replace function app.can_see(p_min_rank int, p_team uuid, p_author uuid)
@@ -51,7 +47,7 @@ create or replace function app.block_observer()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if app.is_observer() then
-    raise exception 'This account is read-only: it can look at everything it is shown, but cannot change anything.'
+    raise exception 'This account can view what it is shown, but cannot make changes.'
       using errcode = '42501';
   end if;
   return null;
