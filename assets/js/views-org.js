@@ -275,7 +275,7 @@ function powersPanel(redraw) {
 }
 
 export async function admin(el, id, sub) {
-  if (!isAdmin()) return page(el, { title: 'Admin' }, empty('This area is for admins.'));
+  if (!isAdmin()) return page(el, { title: 'Admin' }, empty('This area is for admins.', h('a', { class: 'btn btn-primary', href: '#/dashboard' }, 'Back to the dashboard')));
   const tab = sub || 'members';
   const rows = await rpc('admin_members');
   const waiting = rows.filter((r) => r.status === 'pending');
