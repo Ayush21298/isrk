@@ -254,7 +254,7 @@ function accessPanel(redraw) {
     embassy.addEventListener('change', save(s, () => Number(level.value), () => embassy.checked, `${s.label} is ${embassy.checked ? 'shown to' : 'hidden from'} the Embassy.`));
     return { s, level, embassy };
   });
-  return [h('p', { class: 'notice' }, icon('shield', 16), ' Choose who can open each section. A closed section disappears from the menu and returns nothing, however it is asked for. Admins always see every section. The Embassy’s login is read-only; tick a section to let it look.'),
+  return [h('p', { class: 'notice' }, icon('shield', 16), ' Choose who can open each section. A closed section disappears from the menu and returns nothing, however it is asked for. Admins always see every section. Tick a section to show it to the Embassy.'),
     mayEdit ? null : h('p', { class: 'notice' }, 'These settings are reserved for superadmins. You can see them, but not change them.'),
     table([{ label: 'Section', cell: (r) => h('strong', null, r.s.label) }, { label: 'Members who can open it', cell: (r) => r.level },
       { label: 'Embassy', cell: (r) => h('label', { class: 'check-inline' }, r.embassy, h('span', null, r.s.embassy ? 'Shown' : 'Hidden')) }], rows)];
