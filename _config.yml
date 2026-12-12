@@ -1,4 +1,4 @@
-# ISRK portal — Indian Students & Researchers in Korea
+# ISRK Member Portal — Indian Students & Researchers in Korea
 #
 # Published by GitHub Pages at https://ayushpatel.com/isrk/ as a project site:
 # the account's main site (ayush21298.github.io) owns the ayushpatel.com
@@ -7,11 +7,11 @@
 #
 # The repository must stay named "isrk": `baseurl` below has to match it.
 
-title: "ISRK Portal — Indian Students & Researchers in Korea"
+title: "ISRK Member Portal — Indian Students & Researchers in Korea"
 description: >-
-  The working space of Indian Students & Researchers in Korea (ISRK):
-  discussions, decisions and votes, approvals, events, milestones, finance
-  and outreach in one place.
+  The member portal of Indian Students & Researchers in Korea (ISRK):
+  discussions, votes, approvals, meetings, forms, documents, events,
+  programs, finance and outreach in one place.
 author: Ayush Patel
 
 url: https://ayushpatel.com
