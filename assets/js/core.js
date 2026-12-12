@@ -1,11 +1,20 @@
 // ISRK portal — core: data client, session state and UI building blocks.
 // Copyright (c) Ayush Patel. All rights reserved.
 
+import { demo, loadDemo, unloadDemo, demoLoaded, refreshSelf } from './demo.js';
+
 export const cfg = window.ISRK_CONFIG;
 export const configured = Boolean(cfg.apiUrl && cfg.apiKey);
-export const sb = configured
+// `real` always talks to the database. Screens use `sb`, which answers from the
+// sample data instead while Demo mode is on (sign-in is always real).
+export const real = configured
   ? window.supabase.createClient(cfg.apiUrl, cfg.apiKey, { auth: { storageKey: 'isrk-auth' } })
   : null;
+export const sb = configured ? {
+  auth: real.auth,
+  from: (table) => (state.demo ? demo.from(table) : real.from(table)),
+  rpc: (fn, params) => (state.demo ? demo.rpc(fn, params) : real.rpc(fn, params)),
+} : null;
 
 export const LEVELS = [
   ['superadmin', 'Superadmin', 100], ['admin', 'Admin', 90], ['president', 'President', 80],
@@ -19,7 +28,7 @@ export const AUDIENCES = [
 ];
 export const audienceLabel = (rank) => (AUDIENCES.find(([r]) => r === rank) || [0, 'Everyone'])[1];
 
-export const state = { session: null, me: null, people: new Map(), teams: [], orgs: [], workflows: [] };
+export const state = { session: null, me: null, people: new Map(), teams: [], orgs: [], workflows: [], demo: false, settings: { demo_visible: false, demo_default: false } };
 export const myRank = () => (state.me && state.me.status === 'active' ? levelOf(state.me.level).rank : 0);
 export const isAdmin = () => myRank() >= 90;
 export const isSuperadmin = () => myRank() >= 100;
@@ -32,11 +41,45 @@ export async function q(request) {
 }
 export const rpc = (fn, params) => q(sb.rpc(fn, params));
 
-const PROFILE_COLUMNS = 'id,full_name,affiliation,city,bio,level,is_owner,status,created_at';
+const PROFILE_COLUMNS = 'id,full_name,affiliation,city,bio,level,is_owner,status,created_at,photo_at';
 export async function loadMe() {
-  const rows = await q(sb.from('profiles').select(PROFILE_COLUMNS).eq('id', state.session.user.id));
+  const rows = await q(real.from('profiles').select(PROFILE_COLUMNS).eq('id', state.session.user.id));
   state.me = rows[0] || null;
+  await loadDemoChoice();
   return state.me;
+}
+
+// Demo mode. Admins decide whether the switch is shown and how it starts; each
+// member's own choice is kept with their profile and wins over the default.
+async function loadDemoChoice() {
+  state.settings = { demo_visible: false, demo_default: false };
+  if (!state.me || state.me.status !== 'active') return setDemo(false);
+  const [settings, mine] = await Promise.all([
+    real.from('portal_settings').select('demo_visible,demo_default').maybeSingle(),
+    real.from('profiles').select('demo_pref').eq('id', state.me.id).maybeSingle(),
+  ]);
+  if (!settings.error && settings.data) state.settings = settings.data;
+  state.me.demo_pref = !mine.error && mine.data ? mine.data.demo_pref : null;
+  return setDemo(state.settings.demo_visible && (state.me.demo_pref === null ? state.settings.demo_default : state.me.demo_pref));
+}
+async function setDemo(on) {
+  if (!on) { state.demo = false; unloadDemo(); return; }
+  if (state.demo && demoLoaded()) { refreshSelf(); return; }
+  try {
+    await loadDemo(`${cfg.base}/assets/data/demo.json?v=${cfg.build}`, { me: () => state.me, email: () => (state.session && state.session.user.email) || '',
+      rank: (level) => levelOf(level).rank, levelLabel: (level) => levelOf(level).label });
+    state.demo = true;
+  } catch (e) { state.demo = false; unloadDemo(); }
+}
+export async function chooseDemo(on) {
+  await q(real.from('profiles').update({ demo_pref: on }).eq('id', state.me.id));
+  state.me.demo_pref = on;
+  await setDemo(state.settings.demo_visible && on);
+  if (on && !state.demo) throw new Error('The sample data could not be loaded. Please try again.');
+}
+export async function saveDemoSettings(visible, byDefault) {
+  await q(real.rpc('set_demo_settings', { p_visible: visible, p_default: byDefault }));
+  await loadDemoChoice();
 }
 export async function loadDirectory() {
   const people = new Map();
@@ -175,8 +218,51 @@ export const levelBadge = (p) => [
 export const btn = (label, onclick, kind = 'default', iconName) =>
   h('button', { type: 'button', class: `btn btn-${kind}`, onclick }, iconName ? icon(iconName, 16) : null, label);
 export const empty = (text, action) => h('div', { class: 'empty' }, h('p', null, text), action || null);
-export const avatar = (name) => h('span', { class: 'avatar', 'aria-hidden': 'true' },
-  (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''));
+// A member's photo, or their initials when they have none (or it fails to load).
+export const photoUrl = (p) => (p && p.photo_at && cfg.apiUrl
+  ? `${cfg.apiUrl}/storage/v1/object/public/avatars/${p.id}.jpg?v=${Date.parse(p.photo_at) || 0}` : null);
+export function avatar(name, who, size = '') {
+  const el = h('span', { class: `avatar${size ? ` avatar-${size}` : ''}`, 'aria-hidden': 'true' },
+    (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''));
+  const url = photoUrl(who);
+  if (url) {
+    const img = h('img', { src: url, alt: '', loading: 'lazy', decoding: 'async' });
+    img.addEventListener('error', () => img.remove());
+    el.append(img);
+  }
+  return el;
+}
+
+// Photos are cut to a square and shrunk in the browser before upload, so a
+// phone picture of several megabytes becomes a few tens of kilobytes.
+export async function squarePhoto(file, size = 320) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('Please choose an image file.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {
+    try { bitmap = await createImageBitmap(file); } catch (e2) { throw new Error('This image could not be read. Try a JPEG or PNG.'); }
+  }
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = h('canvas', { width: size, height: size });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, size, size);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.86));
+  if (!blob) throw new Error('This image could not be prepared.');
+  return { blob, canvas };
+}
+// Saves or removes a member's photo. Always real: photos are never part of Demo mode.
+export async function savePhoto(memberId, blob) {
+  const bucket = real.storage.from('avatars');
+  if (blob) {
+    const { error } = await bucket.upload(`${memberId}.jpg`, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
+    if (error) throw new Error(error.message || 'The photo could not be uploaded.');
+  } else {
+    const { error } = await bucket.remove([`${memberId}.jpg`]);
+    if (error) throw new Error(error.message || 'The photo could not be removed.');
+  }
+  await q(real.rpc('set_member_photo', { p_member: memberId, p_has_photo: Boolean(blob) }));
+}
 export const meta = (...parts) => h('p', { class: 'meta' }, parts.filter(Boolean).flatMap((p, i) => (i ? [' · ', p] : [p])));
 export const paragraphs = (text) => (text || '').split(/\n{2,}/).filter((t) => t.trim()).map((t) => h('p', null, t));
 
