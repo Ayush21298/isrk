@@ -160,6 +160,18 @@ const ICONS = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  notes: 'M5 3h11l3 3v15H5zM9 8h6M9 12h6M9 16h4',
+  form: 'M5 3h14v18H5zM9 8h1M13 8h3M9 12h1M13 12h3M9 16h1M13 16h3',
+  book: 'M5 4h9a4 4 0 014 4v12H9a4 4 0 01-4-4V4zM5 16a4 4 0 014-4h9',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0',
+  bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4l2-2zM10 20a2 2 0 004 0',
+  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  copy: 'M9 9h11v11H9zM5 15V4h11',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
+  print: 'M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7z',
+  refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',
+  music: 'M9 18V5l10-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z',
 };
 export function icon(name, size = 18) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -202,12 +214,12 @@ export const extLink = (url, text) => (safeUrl(url)
 // Components
 // ---------------------------------------------------------------------------
 const TONES = {
-  draft: 'muted', proposed: 'warn', pending: 'warn', in_review: 'warn', planned: 'muted', maybe: 'muted',
+  draft: 'muted', proposed: 'warn', pending: 'warn', in_review: 'warn', planned: 'muted', maybe: 'muted', needed: 'warn', planning: 'muted', review: 'warn', rehearsal: 'info', ready: 'good', dropped: 'muted',
   published: 'good', approved: 'good', active: 'good', scheduled: 'good', registered: 'good', done: 'good', going: 'good', open: 'info',
   in_progress: 'info', posted: 'info', completed: 'muted', closed: 'muted', ended: 'muted', archived: 'muted', retired: 'muted', withdrawn: 'muted',
   rejected: 'bad', cancelled: 'bad', blocked: 'bad', suspended: 'bad', declined: 'bad',
 };
-const LABELS = { in_review: 'In review', in_progress: 'In progress', pending: 'Waiting' };
+const LABELS = { in_review: 'In review', in_progress: 'In progress', pending: 'Waiting', review: 'In review' };
 export const statusLabel = (s) => LABELS[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 export const badge = (text, tone = 'muted') => h('span', { class: `badge badge-${tone}` }, text);
 export const statusBadge = (s) => badge(statusLabel(s), TONES[s] || 'muted');
@@ -263,6 +275,85 @@ export async function savePhoto(memberId, blob) {
   }
   await q(real.rpc('set_member_photo', { p_member: memberId, p_has_photo: Boolean(blob) }));
 }
+// Light formatting for longer text (minutes, documents, descriptions): headings
+// with #, bullet and numbered lists, **bold**, and web addresses become links.
+// Built from DOM nodes, never from HTML, so pasted markup stays plain text.
+function inline(text) {
+  const out = []; const re = /(\*\*[^*\n]+\*\*|https?:\/\/[^\s<>()]*[^\s<>().,;:!?'"])/g;
+  let last = 0; let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(m[0].startsWith('**') ? h('strong', null, m[0].slice(2, -2)) : h('a', { href: m[0], target: '_blank', rel: 'noopener noreferrer' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+export function richText(text) {
+  const out = []; let list = null; let para = [];
+  const flush = () => { if (para.length) { out.push(h('p', null, para.flatMap((l, i) => (i ? [h('br'), ...inline(l)] : inline(l))))); para = []; } };
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trimEnd();
+    const head = /^(#{1,3})\s+(.*)$/.exec(line); const bullet = /^\s*[-*•]\s+(.*)$/.exec(line); const num = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (head) { flush(); list = null; out.push(h(`h${head[1].length + 2}`, null, inline(head[2]))); }
+    else if (bullet || num) {
+      flush();
+      const tag = bullet ? 'UL' : 'OL';
+      if (!list || list.tagName !== tag) { list = h(tag.toLowerCase()); out.push(list); }
+      list.append(h('li', null, inline((bullet || num)[1])));
+    } else if (!line.trim()) { flush(); list = null; } else { list = null; para.push(line); }
+  }
+  flush();
+  return h('div', { class: 'prose' }, out);
+}
+
+// A searchable tick-list of members, for attendees and assignees. read() gives the chosen ids.
+export function peoplePicker(selected = []) {
+  const chosen = new Set(selected || []);
+  const people = [...state.people.values()].filter((p) => p.status === 'active' || chosen.has(p.id));
+  const search = h('input', { type: 'search', placeholder: 'Search members', 'aria-label': 'Search members' });
+  const count = h('small', { class: 'muted' });
+  const list = h('div', { class: 'people-list' });
+  const tell = () => { count.textContent = chosen.size ? `${chosen.size} chosen` : 'Nobody chosen yet'; };
+  const draw = () => {
+    const term = search.value.trim().toLowerCase();
+    const shown = people.filter((p) => !term || `${p.full_name} ${p.affiliation || ''}`.toLowerCase().includes(term));
+    clear(list).append(...(shown.length ? shown.map((p) => h('label', { class: 'people-option' },
+      h('input', { type: 'checkbox', checked: chosen.has(p.id), onchange: (e) => { if (e.target.checked) chosen.add(p.id); else chosen.delete(p.id); tell(); } }),
+      avatar(p.full_name, p, 'sm'), h('span', null, p.full_name || 'Unnamed member'))) : [h('p', { class: 'muted' }, 'No member matches.')]));
+  };
+  search.addEventListener('input', draw);
+  draw(); tell();
+  return { el: h('div', { class: 'people-pick' }, people.length > 8 ? search : null, list, count), read: () => [...chosen] };
+}
+export const peopleField = (name, label, selected, hint) => { const pick = peoplePicker(selected); return { name, label, type: 'custom', render: () => pick.el, read: pick.read, hint }; };
+export const names = (ids) => (ids || []).map(personName).join(', ');
+
+// Saves a file to the member's device.
+export function download(name, content, type = 'text/plain;charset=utf-8') {
+  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
+  const a = h('a', { href: url, download: name, hidden: true });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+export const fileSlug = (text) => (String(text || 'isrk').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'isrk');
+// Prints one prepared sheet (a document, minutes, a running order, a report) without the portal around it.
+export function printSheet(title, ...body) {
+  const sheet = h('div', { class: 'print-sheet' }, h('h1', null, title), body);
+  const done = () => { sheet.remove(); document.body.classList.remove('is-printing'); window.removeEventListener('afterprint', done); };
+  document.body.append(sheet); document.body.classList.add('is-printing');
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 60000);
+}
+export async function copyLink(path) {
+  const url = `${location.origin}${cfg.base}/app/#/${path}`;
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Members who can see this can open it.'); } catch (e) { modal('Copy this link', h('p', null, h('code', null, url))); }
+}
+// Deadline helpers shared by every screen that shows a due date.
+export const dueState = (day, done) => { if (!day || done) return null; const d = String(day).slice(0, 10); const t = isoDay(new Date()); return d < t ? 'late' : d === t ? 'today' : d <= isoDay(new Date(Date.now() + 7 * 86400000)) ? 'soon' : null; };
+export const dueBadge = (day, done) => { const s = dueState(day, done); return s === 'late' ? badge('Overdue', 'bad') : s === 'today' ? badge('Due today', 'warn') : s === 'soon' ? badge('Due soon', 'warn') : null; };
+
 export const meta = (...parts) => h('p', { class: 'meta' }, parts.filter(Boolean).flatMap((p, i) => (i ? [' · ', p] : [p])));
 export const paragraphs = (text) => (text || '').split(/\n{2,}/).filter((t) => t.trim()).map((t) => h('p', null, t));
 
@@ -272,7 +363,7 @@ export function page(el, { title, lead, actions, back }, ...body) {
     h('header', { class: 'page-head' },
       h('div', null, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null),
       actions && actions.filter(Boolean).length ? h('div', { class: 'page-actions' }, actions) : null),
-    ...body.flat()].filter(Boolean));
+    ...body.flat(Infinity)].filter(Boolean));
   document.title = `${typeof title === 'string' ? title : 'ISRK'} · ISRK Portal`;
 }
 export const section = (title, ...body) => h('section', { class: 'block' }, title ? h('h2', null, title) : null, body);
@@ -388,6 +479,18 @@ export const options = (rows, label = (r) => r.name, none) => [...(none ? [['', 
 export const peopleOptions = (none) => options([...state.people.values()].filter((p) => p.status === 'active'), (p) => p.full_name || 'Unnamed member', none);
 export const audienceOptions = () => AUDIENCES.filter(([r]) => r <= myRank()).map(([r, l]) => [String(r), l]);
 export const myTeams = (memberships) => state.teams.filter((t) => !t.archived && (myRank() >= 60 || inTeam(t.id, memberships)));
+
+// Team and audience: the two choices that decide who can see a record.
+export const memberships = () => q(sb.from('team_members').select('team_id,profile_id').eq('profile_id', state.me.id));
+export async function scopeFields() {
+  const mine = myTeams(await memberships());
+  return [
+    { name: 'team_id', label: 'Team', type: 'select', nullable: true, options: options(mine, (t) => t.name, 'Whole organisation'), hint: 'Choose a team to keep this within that team.' },
+    { name: 'min_rank', label: 'Who can see it', type: 'select', numeric: true, value: 10, options: audienceOptions(), required: true },
+  ];
+}
+export const scopeTags = (r) => [r.team_id && team(r.team_id) ? badge(team(r.team_id).name, 'info') : null, r.min_rank > 10 ? badge(audienceLabel(r.min_rank)) : null];
+export const FORMAT_HINT = 'Start a line with # for a heading, - for a bullet or 1. for a numbered point. Use **bold** for emphasis.';
 
 // Sends a saved record (post, MoU, event, finance entry, social post) along its approval line.
 export async function submitForApproval(kind, id, title) {
