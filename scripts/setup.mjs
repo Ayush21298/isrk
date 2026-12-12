@@ -34,6 +34,11 @@ if (!API || !PUBLIC_KEY || !SERVICE_KEY) {
   console.error('Set ISRK_API_URL, ISRK_PUBLIC_KEY and ISRK_SERVICE_KEY, or pass --local.');
   process.exit(1);
 }
+if (LOCAL) {
+  // Settings for the local preview (git-ignored): jekyll serve --config _config.yml,_config.local.yml
+  writeFileSync(join(root, '_config.local.yml'),
+    `# Written by scripts/setup.mjs --local. Not committed.\nurl: http://localhost:4100\nsupabase_url: "${API}"\nsupabase_key: "${PUBLIC_KEY}"\nportal_env: local\n`);
+}
 if (DEMO && !LOCAL && !args.has('--demo-on-hosted')) {
   console.error('Sample data is for the local preview. Pass --demo-on-hosted if you really want it on a hosted project.');
   process.exit(1);
@@ -172,7 +177,7 @@ async function seedDemo() {
   await owner.patch(`org_positions?id=eq.${positions['Executive Secretary']}`, { holder_profile_id: es.id });
   await owner.patch(`org_positions?id=eq.${positions['Embassy of India']}`, { holder_org_id: orgs['Embassy of India, Seoul'] });
   await owner.add('org_positions', { title: 'Seoul & Gyeonggi representative', parent_id: positions['University representatives'], holder_profile_id: rep.id, sort: 1 });
-  await owner.add('org_positions', { title: 'Daejeon representative', parent_id: positions['University representatives'], holder_name: '', note: 'Vacant', sort: 2 });
+  await owner.add('org_positions', { title: 'Daejeon representative', parent_id: positions['University representatives'], sort: 2 });
 
   // Teams and sub-teams.
   const culture = await rep.add('teams', { name: 'Events & Culture', purpose: 'Festivals, sports days and community gatherings.' });
