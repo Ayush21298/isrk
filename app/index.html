@@ -1,6 +1,6 @@
 ---
 layout: null
-title: Portal
+title: Member Portal
 sitemap: false
 ---
 <!doctype html>
@@ -11,7 +11,7 @@ sitemap: false
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:{% if site.supabase_url != '' %} {{ site.supabase_url }}{% endif %}; connect-src 'self'{% if site.supabase_url != '' %} {{ site.supabase_url }}{% endif %}; base-uri 'self'; form-action 'self'; object-src 'none'">
-  <title>ISRK Portal</title>
+  <title>ISRK Member Portal</title>
   <link rel="icon" href="{{ '/assets/img/favicon.png' | relative_url }}" type="image/png">
   <link rel="apple-touch-icon" href="{{ '/assets/img/apple-touch-icon.png' | relative_url }}">
   <script src="{{ '/assets/js/theme.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
@@ -21,7 +21,7 @@ sitemap: false
 </head>
 <body class="is-auth">
   <div id="app">
-    <noscript><p style="padding:2rem">The ISRK portal needs JavaScript. Please enable it and reload.</p></noscript>
+    <noscript><p style="padding:2rem">The ISRK Member Portal needs JavaScript. Please enable it and reload.</p></noscript>
   </div>
   <script src="{{ '/assets/lib/supabase.js' | relative_url }}"></script>
   <script src="{{ '/assets/js/config.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
