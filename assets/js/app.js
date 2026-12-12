@@ -129,13 +129,18 @@ function shell() {
         h('span', null, h('strong', null, 'Demo mode. '), 'You are looking at a sample organisation. Nothing you do here is saved. Switch Demo off to work with real ISRK data.')) : null,
       main,
       h('footer', { class: 'foot' },
-        h('p', { class: 'foot-row' },
-          h('span', null, h('span', { class: 'foot-key' }, 'Owner & Superadmin'), h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.name)),
-          h('span', null, h('span', { class: 'foot-key' }, 'Supported by'), h('a', { class: 'supporter', href: cfg.supporter.url, target: '_blank', rel: 'noopener' },
-            h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 51, height: 26 }), cfg.supporter.name)),
-          h('span', null, h('span', { class: 'foot-key' }, 'Support'), h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email), ' · ',
-            h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.website.replace(/^https?:\/\/|\/$/g, '')))),
-        h('p', null, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`))));
+        h('div', { class: 'tricolour', 'aria-hidden': 'true' }),
+        h('div', { class: 'foot-in' },
+          h('div', { class: 'foot-cols' },
+            h('div', { class: 'foot-col' }, h('p', { class: 'foot-key' }, 'Owner'),
+              h('p', null, h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.name)), h('p', { class: 'foot-sub' }, cfg.support.role)),
+            h('div', { class: 'foot-col' }, h('p', { class: 'foot-key' }, 'Support'),
+              h('p', null, h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email)),
+              h('p', null, h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.website.replace(/^https?:\/\/|\/$/g, '')))),
+            h('div', { class: 'foot-col foot-supporter' }, h('p', { class: 'foot-key' }, 'Supported by'),
+              h('div', { class: 'supporter' }, h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 82, height: 42 }),
+                h('p', null, h('a', { href: cfg.supporter.url, target: '_blank', rel: 'noopener' }, cfg.supporter.name), h('br'), h('span', { class: 'foot-sub' }, cfg.supporter.about || ''))))),
+          h('p', { class: 'foot-legal' }, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`)))));
 }
 
 // The Demo switch: sample data on or off for this member. The choice is saved with their account.
