@@ -7,6 +7,7 @@ import {
   submitForApproval, workflowByKey, lineSummary, extLink, safeUrl, icon,
 } from './core.js';
 import { commentThread } from './views-talk.js';
+import { loadDeadlines } from './views-programs.js';
 
 const memberships = () => q(sb.from('team_members').select('team_id,profile_id').eq('profile_id', state.me.id));
 const editable = (r) => ['draft', 'rejected'].includes(r.status) && (r.created_by === state.me.id || isAdmin());
@@ -112,7 +113,9 @@ async function eventForm(ev, done) {
 export async function calendar(el, id, sub) {
   if (id) return eventDetail(el, id);
   if (sub === 'new') { history.replaceState(null, '', '#/calendar'); eventForm(null, (rec) => go(`calendar/${rec.id}`)); sub = null; }
-  const [events, milestones, votes] = await Promise.all([
+  const [dated, held, events, milestones, votes] = await Promise.all([
+    loadDeadlines().catch(() => []),
+    sb.from('meetings').select('id,title,held_at').then(({ data }) => data || [], () => []),
     q(sb.from('events').select('*').order('starts_at')),
     q(sb.from('milestones').select('id,title,due_on,status').not('due_on', 'is', null)),
     q(sb.from('decisions').select('id,title,closes_at,status').eq('status', 'open').not('closes_at', 'is', null)),
@@ -126,6 +129,9 @@ export async function calendar(el, id, sub) {
   events.filter((e) => e.status !== 'rejected').forEach((e) => put(isoDay(new Date(e.starts_at)), { kind: 'event', href: `#/calendar/${e.id}`, label: e.title, time: fmtTime(e.starts_at), status: e.status }));
   milestones.forEach((s) => put(s.due_on, { kind: 'milestone', href: '#/milestones', label: s.title, status: s.status }));
   votes.forEach((v) => put(isoDay(new Date(v.closes_at)), { kind: 'vote', href: `#/decisions/${v.id}`, label: `Vote closes: ${v.title}` }));
+  held.forEach((g) => put(isoDay(new Date(g.held_at)), { kind: 'meeting', href: `#/meetings/${g.id}`, label: g.title, time: fmtTime(g.held_at) }));
+  dated.filter((d) => ['Action item', 'Form closes', 'Program part', 'Material', 'Program'].includes(d.kind))
+    .forEach((d) => put(d.day, { kind: d.kind === 'Program' ? 'program' : 'deadline', href: d.href, label: d.kind === 'Program' ? d.title : `${d.kind}: ${d.title}`, time: d.kind === 'Program' ? fmtTime(d.due) : null }));
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const cells = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const weeks = cells.slice(35).some((d) => d.getMonth() === m - 1) ? 6 : 5;
@@ -145,13 +151,13 @@ export async function calendar(el, id, sub) {
     h('div', { class: 'date-chip' }, h('strong', null, new Date(e.starts_at).getDate()), h('span', null, new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(new Date(e.starts_at)))),
     h('div', null, h('h3', null, e.title), meta(fmtDateTime(e.starts_at), e.location, e.team_id && team(e.team_id) ? team(e.team_id).name : null)),
     h('div', { class: 'tags' }, e.audience === 'public' ? badge('Public', 'info') : null, e.status === 'scheduled' ? null : statusBadge(e.status)))));
-  page(el, { title: 'Calendar', lead: 'Events, milestone dates and closing votes in one place.', actions: [btn('Plan an event', () => eventForm(null, (rec) => go(`calendar/${rec.id}`)), 'primary', 'plus')] },
+  page(el, { title: 'Calendar', lead: 'Events, meetings, programs, milestone dates, closing votes and every other deadline in one place.', actions: [btn('Plan an event', () => eventForm(null, (rec) => go(`calendar/${rec.id}`)), 'primary', 'plus')] },
     h('div', { class: 'cal-bar' },
       h('a', { class: 'icon-btn', href: `#/calendar//${shift(-1)}`, 'aria-label': 'Previous month' }, icon('left')),
       h('h2', null, new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(first)),
       h('a', { class: 'icon-btn', href: `#/calendar//${shift(1)}`, 'aria-label': 'Next month' }, icon('right')),
       h('a', { class: 'btn btn-ghost', href: '#/calendar' }, 'Today'),
-      h('ul', { class: 'legend' }, h('li', { class: 'cal-event' }, 'Event'), h('li', { class: 'cal-milestone' }, 'Milestone'), h('li', { class: 'cal-vote' }, 'Vote closes'))),
+      h('ul', { class: 'legend' }, h('li', { class: 'cal-event' }, 'Event'), h('li', { class: 'cal-milestone' }, 'Milestone'), h('li', { class: 'cal-vote' }, 'Vote closes'), h('li', { class: 'cal-meeting' }, 'Meeting'), h('li', { class: 'cal-program' }, 'Program'), h('li', { class: 'cal-deadline' }, 'Deadline'))),
     grid,
     section('Coming up', upcoming.length ? list(upcoming) : empty('No events are scheduled.')),
     pending.length ? section('Drafts and waiting for approval', list(pending)) : null,
