@@ -1,9 +1,6 @@
 // ISRK portal — help: usage guide, FAQ and the VOC corner.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, icon, paragraphs,
-  formModal, confirmAction, attempt, go, ago, fmtDate, personName, myRank, cfg,
-} from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, icon, paragraphs, formModal, confirmAction, attempt, go, ago, fmtDate, personName, myRank, cfg, readOnly } from './core.js';
 
 const link = (href, text) => h('a', { href }, text);
 const mail = () => h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email);
@@ -175,7 +172,7 @@ export async function voc(el, id, sub) {
       paragraphs(v.body),
       v.response ? h('div', { class: 'voc-reply' }, h('p', { class: 'meta' }, h('strong', null, 'Reply'), v.responded_by ? ` from ${personName(v.responded_by)}` : '', v.responded_at ? ` · ${fmtDate(v.responded_at)}` : ''), paragraphs(v.response)) : null,
       h('div', { class: 'row-actions' },
-        h('button', { type: 'button', class: mine ? 'btn btn-primary' : 'btn', 'aria-pressed': String(mine), onclick: toggleAgree(v, mine) }, icon('check', 15), mine ? 'You agree' : 'I agree', h('span', { class: 'count' }, supporters.length)),
+        readOnly() ? h('span', { class: 'muted' }, `${supporters.length} agree`) : h('button', { type: 'button', class: mine ? 'btn btn-primary' : 'btn', 'aria-pressed': String(mine), onclick: toggleAgree(v, mine) }, icon('check', 15), mine ? 'You agree' : 'I agree', h('span', { class: 'count' }, supporters.length)),
         canReply ? btn(v.response ? 'Edit reply' : 'Reply', () => reply(v)) : null,
         own && v.status === 'new' ? btn('Edit', () => share(v), 'ghost') : null,
         (own && v.status === 'new') || myRank() >= 90 ? btn('Remove', () => confirmAction('Remove this entry?', 'This cannot be undone.', 'Remove',
