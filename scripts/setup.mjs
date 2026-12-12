@@ -326,6 +326,116 @@ async function seedDemo() {
   await submit(rep, 'sponsorship', 'Catering sponsor for Republic Day', null, 'Lunch for 300 in exchange for a banner and a mention.',
     { 'Organisation or company': 'Sample partner', 'What they offer': 'Lunch for 300 guests', 'What they ask for': 'Banner at the venue' });
 
+  // Meetings and minutes
+  const mt1 = await es.add('meetings', { title: 'Executive committee: monthly meeting', kind: 'committee', held_at: at(-6, 20, 0), location: 'Online', chair_id: president.id, recorder_id: es.id,
+    attendees: [president.id, vp.id, es.id, rep.id, test.id], apologies: 'Embassy liaison',
+    agenda: '1. Welcome and apologies\n2. Minutes of the last meeting\n3. Republic Day 2027 preparations\n4. Spring semester orientation\n5. Sponsorship\n6. Any other business',
+    minutes: '# Republic Day 2027\nThe working group presented the draft programme. The venue shortlist is down to two halls in Seoul; the final choice depends on the quotation for sound and lighting.\n\n- The stage programme is about two hours long, including lunch.\n- Registration opens through the portal this week.\n\n# Spring semester orientation\nThe session will run online and in Seoul on the same afternoon. Volunteers are needed for the banking and housing walkthroughs.\n\n# Sponsorship\nTwo partner associations offered to cover printing. A **sponsorship letter template** will be shared so that every team asks in the same way.',
+    decisions: '- Registration for Republic Day opens on the portal this week.\n- The orientation runs online and in person on the same day.\n- All sponsorship requests use the shared letter template.', status: 'published' });
+  await es.add('meeting_actions', { meeting_id: mt1.id, title: 'Confirm the Republic Day venue', owner_id: rep.id, due_on: on(5) });
+  await es.add('meeting_actions', { meeting_id: mt1.id, title: 'Share the sponsorship letter template', owner_id: tester.id, due_on: on(-1) });
+  await es.add('meeting_actions', { meeting_id: mt1.id, title: 'Publish the spring orientation notice', owner_id: es.id, due_on: on(12) });
+  await es.add('meeting_actions', { meeting_id: mt1.id, title: 'Ask for a quotation for sound and lighting', owner_id: vp.id, due_on: on(-3), status: 'done' });
+  await comment(rep, 'meeting', mt1.id, 'The second hall confirmed availability for the morning. I will circulate both quotations by Friday.');
+  const mt2 = await rep.add('meetings', { title: 'Republic Day 2027 working group: kick-off', kind: 'team', held_at: at(-14, 19, 0), location: 'Seoul', chair_id: rep.id, recorder_id: rep.id,
+    attendees: [rep.id, member.id, tester.id, vp.id], guests: 'Two volunteers from the Daejeon chapter',
+    agenda: '1. Roles\n2. Draft programme\n3. Budget\n4. Next steps',
+    minutes: 'Roles were agreed and the first draft of the stage programme was put together. The budget request goes to the Executive Secretary once the venue is confirmed.',
+    decisions: '- Performer registrations are collected through a portal form.', status: 'published' });
+  await rep.add('meeting_actions', { meeting_id: mt2.id, title: 'Collect performer registrations', owner_id: tester.id, due_on: on(9) });
+  await rep.add('meeting_actions', { meeting_id: mt2.id, title: 'Draft the budget request', owner_id: rep.id, due_on: on(3) });
+  await es.add('meetings', { title: 'Annual general meeting (draft agenda)', kind: 'agm', held_at: at(30, 15, 0), location: 'Seoul', chair_id: president.id, recorder_id: es.id,
+    agenda: '1. Report of the President\n2. Accounts for the year\n3. Election of office bearers\n4. Any other business', status: 'draft' });
+
+  // Forms and surveys
+  const reply = (who, form, answers) => who.rpc('submit_form', { p_form: form.id, p_answers: answers });
+  const fm1 = await rep.add('forms', { title: 'Republic Day 2027: registration', kind: 'registration', status: 'open', closes_at: at(20, 23, 0), results_to: 'respondents', event_id: e1.id,
+    description: 'Let us know whether you are coming so that we can plan seating and lunch.', confirmation: 'Thank you. See you on Republic Day!',
+    fields: [{ id: 'attend', type: 'yesno', label: 'Will you attend?', required: true },
+      { id: 'guests', type: 'number', label: 'How many guests are you bringing?', help: 'Enter 0 if you are coming alone.', show_if: { field: 'attend', equals: 'Yes' } },
+      { id: 'meal', type: 'choice', label: 'Meal preference', options: ['Vegetarian', 'Non-vegetarian', 'Vegan', 'No meal needed'], required: true, show_if: { field: 'attend', equals: 'Yes' } },
+      { id: 'help', type: 'multi', label: 'Would you like to take part?', options: ['Sing', 'Dance', 'Recite or speak', 'Help backstage', 'Just watching'] },
+      { id: 'note', type: 'paragraph', label: 'Anything we should know?' }] });
+  await reply(member, fm1, { attend: 'Yes', guests: '1', meal: 'Vegetarian', help: ['Dance', 'Help backstage'] });
+  await reply(es, fm1, { attend: 'Yes', guests: '0', meal: 'Non-vegetarian', help: ['Just watching'] });
+  await reply(vp, fm1, { attend: 'Yes', guests: '2', meal: 'Vegetarian', help: ['Recite or speak'], note: 'Arriving from Daejeon by the 9 am train.' });
+  await reply(president, fm1, { attend: 'Yes', guests: '1', meal: 'Vegan', help: ['Recite or speak'] });
+  await reply(embassy, fm1, { attend: 'No', note: 'A colleague will attend in my place.' });
+  const fm2 = await es.add('forms', { title: 'Winter football friendly: feedback', kind: 'feedback', status: 'open', anonymous: true, closes_at: at(3, 23, 0), results_to: 'audience', event_id: e5.id,
+    description: 'Two minutes, anonymous. Tell us how the day went.',
+    fields: [{ id: 'overall', type: 'rating', label: 'How would you rate the day overall?', required: true },
+      { id: 'again', type: 'scale', label: 'How likely are you to come to the next one?', max: 10, low: 'Not likely', high: 'Certain' },
+      { id: 'good', type: 'multi', label: 'What worked well?', options: ['Venue', 'Timing', 'Organisation', 'Refreshments', 'Travel arrangements'] },
+      { id: 'change', type: 'paragraph', label: 'What should we change next time?' }] });
+  await reply(member, fm2, { overall: '5', again: '9', good: ['Venue', 'Organisation'], change: 'A slightly later start would help people travelling from Seoul.' });
+  await reply(rep, fm2, { overall: '4', again: '8', good: ['Organisation', 'Refreshments'] });
+  await reply(tester, fm2, { overall: '4', again: '10', good: ['Venue', 'Timing', 'Organisation'], change: 'More water at the pitch side.' });
+  await reply(vp, fm2, { overall: '5', again: '9', good: ['Venue', 'Travel arrangements'] });
+  const fm3 = await vp.add('forms', { title: 'Volunteers for the spring orientation', kind: 'form', status: 'open', closes_at: at(40, 23, 0), results_to: 'owners', event_id: e4.id,
+    description: 'We need a few hands for the March orientation. You can change your answer until the form closes.',
+    fields: [{ id: 'where', type: 'multi', label: 'Where can you help?', options: ['Welcome desk', 'Banking walkthrough', 'Housing walkthrough', 'Online chat moderation', 'Photography'], required: true },
+      { id: 'when', type: 'choice', label: 'When are you available?', options: ['Morning', 'Afternoon', 'All day'], required: true },
+      { id: 'lang', type: 'dropdown', label: 'Which language are you most comfortable presenting in?', options: ['English', 'Hindi', 'Korean', 'Telugu', 'Tamil', 'Other'] },
+      { id: 'phone', type: 'phone', label: 'Phone number on the day' }] });
+  await reply(tester, fm3, { where: ['Welcome desk', 'Photography'], when: 'Afternoon', lang: 'English' });
+  await reply(member, fm3, { where: ['Housing walkthrough'], when: 'All day', lang: 'Hindi' });
+  const fm4 = await es.add('forms', { title: 'Preferred day for the monthly call', kind: 'poll', status: 'open', results_to: 'audience',
+    fields: [{ id: 'day', type: 'choice', label: 'Which evening suits you best?', options: ['Monday', 'Wednesday', 'Friday', 'Sunday'], required: true }] });
+  for (const [who, day2] of [[rep, 'Wednesday'], [member, 'Sunday'], [tester, 'Wednesday'], [vp, 'Wednesday'], [president, 'Friday']]) await reply(who, fm4, { day: day2 });
+  await es.patch(`forms?id=eq.${fm4.id}`, { status: 'closed' });
+  await test.add('forms', { title: 'Member census 2027 (draft)', kind: 'survey', description: 'A yearly headcount by university and city.',
+    fields: [{ id: 'uni', type: 'text', label: 'University or institute', required: true }, { id: 'city', type: 'text', label: 'City', required: true },
+      { id: 'level', type: 'choice', label: 'What are you studying or doing?', options: ['Bachelor', 'Master', 'PhD', 'Postdoc', 'Working professional'], required: true }] });
+
+  // Documents
+  const doc1 = await es.add('documents', { title: 'New student arrival checklist', kind: 'guide', folder: 'Onboarding', status: 'published', editors: 'audience',
+    body: '# Before you fly\n- Keep printed copies of your admission letter and visa.\n- Bring passport photos for the residence card.\n\n# First week\n1. Apply for the residence card at the immigration office.\n2. Open a bank account once the card application is filed.\n3. Get a transport card and a local SIM.\n\n# Who to ask\nYour university representative is listed in the **Org chart**. For anything urgent, post in the Discussions.' });
+  await rep.patch(`documents?id=eq.${doc1.id}`, { body: '# Before you fly\n- Keep printed copies of your admission letter and visa.\n- Bring passport photos for the residence card.\n- Join your university group listed under Groups.\n\n# First week\n1. Apply for the residence card at the immigration office.\n2. Open a bank account once the card application is filed.\n3. Get a transport card and a local SIM.\n4. Register for the national health insurance.\n\n# Who to ask\nYour university representative is listed in the **Org chart**. For anything urgent, post in the Discussions.' });
+  await vp.add('documents', { title: 'Event planning template', kind: 'template', folder: 'Events', status: 'published',
+    body: '# Basics\n- Name of the event:\n- Date, time and venue:\n- Team and owner:\n\n# Budget\n- Income expected:\n- Costs expected:\n\n# Checklist\n1. Raise the event for approval.\n2. Open a registration form.\n3. Build the program and list the material.\n4. Publish the notice and schedule the social posts.\n5. After the event: feedback form, minutes and the finance entries.' });
+  await es.add('documents', { title: 'Code of conduct', kind: 'policy', folder: 'Governance', status: 'published',
+    body: 'ISRK is a community of students and researchers. Everyone is expected to treat each other with respect.\n\n# In short\n- Be kind and assume good intent.\n- No harassment or discrimination of any kind.\n- Keep members\' personal details private.\n\n# Raising a concern\nUse the **VOC corner** with "Only for the leadership" ticked, or write to the support address at the bottom of every page.' });
+  const doc4 = await rep.add('documents', { title: 'Republic Day 2027: MC script', kind: 'script', folder: 'Events', status: 'published', editors: 'owners', owner_id: tester.id,
+    body: '# Opening\nGood morning and a very warm welcome to the Republic Day celebration of the Indian community in Korea.\n\n# Flag hoisting\nMay I request everyone to rise for the hoisting of the national flag, followed by the national anthem.\n\n# Cultural programme\nWe begin with a classical dance performance, followed by a medley of patriotic songs.' });
+  await comment(member, 'document', doc4.id, 'Could we add a line welcoming the families who are joining for the first time?');
+  await president.add('documents', { title: 'Sponsorship strategy 2027 (draft)', kind: 'report', folder: 'Governance', min_rank: 60,
+    body: '# Aim\nCover the fixed costs of the three flagship events through partner sponsorship.\n\n# Open questions\n- Which partners to approach first.\n- What recognition is offered in return.' });
+
+  // Programs: running order, people and addMaterial
+  const pg1 = await rep.add('programs', { title: 'Republic Day 2027: stage programme', description: 'The running order for the morning. Times follow from the start time and the length of each part.',
+    starts_at: at(45, 10, 30), venue: 'Seoul (venue to be confirmed)', status: 'rehearsal', owner_id: rep.id, event_id: e1.id });
+  const addPart = async (sort, row) => rep.add('program_items', { program_id: pg1.id, sort: sort * 10, ...row });
+  await addPart(1, { title: 'Welcome by the MC', kind: 'opening', duration_min: 5, owner_id: rep.id, status: 'ready', cue: 'House lights up, MC microphone on' });
+  const flagItem = await addPart(2, { title: 'Flag hoisting and national anthem', kind: 'ceremony', duration_min: 10, owner_id: president.id, status: 'ready', cue: 'Anthem track; everyone stands' });
+  await addPart(3, { title: 'Address by the Embassy representative', kind: 'speech', duration_min: 10, owner_id: embassy.id, status: 'planned', due_on: on(30) });
+  const danceItem = await addPart(4, { title: 'Classical dance performance', kind: 'dance', duration_min: 8, owner_id: member.id, assignees: [tester.id], performers: 'Kathak group (4 dancers)', status: 'in_progress', due_on: on(25), cue: 'Stage wash, track from the laptop' });
+  const medleyItem = await addPart(5, { title: 'Patriotic song medley', kind: 'song', duration_min: 7, owner_id: tester.id, assignees: [member.id], performers: 'Choir of 8', status: 'in_progress', due_on: on(6) });
+  const videoItem = await addPart(6, { title: 'Year in review video', kind: 'video', duration_min: 6, owner_id: es.id, status: 'planned', due_on: on(-2), cue: 'Lights down, projector on' });
+  await addPart(7, { title: 'Quiz for children', kind: 'game', duration_min: 12, owner_id: vp.id, status: 'planned', due_on: on(28) });
+  await addPart(8, { title: 'Awards for volunteers', kind: 'award', duration_min: 10, owner_id: president.id, status: 'planned', due_on: on(35) });
+  await addPart(9, { title: 'Vote of thanks', kind: 'closing', duration_min: 5, owner_id: rep.id, status: 'planned' });
+  await addPart(10, { title: 'Lunch', kind: 'break', duration_min: 45, status: 'ready' });
+  const addMaterial = (who, row) => who.add('program_resources', { program_id: pg1.id, ...row });
+  await addMaterial(rep, { kind: 'song', title: 'National anthem, instrumental track', item_id: flagItem.id, owner_id: rep.id, status: 'ready', notes: '52 seconds, plays from the stage laptop' });
+  await addMaterial(es, { kind: 'video', title: 'Year in review video, final cut', item_id: videoItem.id, owner_id: es.id, status: 'in_progress', due_on: on(10), notes: 'Full HD, under 6 minutes' });
+  await addMaterial(es, { kind: 'caption', title: 'Captions for the video (Korean and English)', item_id: videoItem.id, owner_id: tester.id, status: 'needed', due_on: on(14) });
+  await addMaterial(rep, { kind: 'song', title: 'Medley backing track', item_id: medleyItem.id, owner_id: tester.id, status: 'in_progress', due_on: on(4), notes: 'Three songs, one continuous file' });
+  await addMaterial(rep, { kind: 'script', title: 'MC script', owner_id: rep.id, status: 'review', due_on: on(20), notes: 'Kept under Documents' });
+  await addMaterial(member, { kind: 'costume', title: 'Dance costumes', item_id: danceItem.id, owner_id: member.id, status: 'in_progress', due_on: on(22) });
+  await addMaterial(member, { kind: 'image', title: 'Stage backdrop design', owner_id: member.id, status: 'ready' });
+  await addMaterial(vp, { kind: 'equipment', title: 'Wireless microphones (4)', owner_id: vp.id, status: 'needed', due_on: on(40) });
+  await comment(vp, 'program', pg1.id, 'The quiz needs a second microphone for the children. I have added it to the equipment list.');
+  const pg2 = await vp.add('programs', { title: 'Spring semester orientation: session plan', starts_at: at(84, 14, 0), venue: 'Online and Seoul', status: 'planning', owner_id: vp.id, event_id: e4.id });
+  for (const [n, title, kind, len, owner] of [[1, 'Welcome and introductions', 'opening', 10, vp.id], [2, 'Residence card and banking', 'speech', 30, es.id], [3, 'Break', 'break', 10, null],
+    [4, 'Housing and health insurance', 'speech', 30, tester.id], [5, 'Questions and answers', 'other', 25, vp.id]]) {
+    await vp.add('program_items', { program_id: pg2.id, sort: n * 10, title, kind, duration_min: len, owner_id: owner, due_on: owner ? on(70) : null });
+  }
+  await vp.add('program_resources', { program_id: pg2.id, kind: 'slides', title: 'Orientation slide deck', owner_id: vp.id, status: 'in_progress', due_on: on(60) });
+  const pg3 = await rep.add('programs', { title: 'Winter football friendly: day plan', starts_at: at(-7, 14, 0), venue: 'Daejeon', status: 'done', owner_id: rep.id, event_id: e5.id });
+  for (const [n, title, kind, len] of [[1, 'Warm-up', 'opening', 15], [2, 'First half', 'game', 35], [3, 'Half-time', 'break', 10], [4, 'Second half', 'game', 35], [5, 'Team photo', 'closing', 10]]) {
+    await rep.add('program_items', { program_id: pg3.id, sort: n * 10, title, kind, duration_min: len, owner_id: rep.id, status: 'done' });
+  }
+
   // VOC corner
   const voc = async (who, row, supporters = [], reply = null) => {
     const v = await who.add('voc_items', row);
