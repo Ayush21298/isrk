@@ -1,0 +1,227 @@
+// ISRK portal — org chart, teams and sub-teams, members, organisations, admin console.
+// Copyright (c) Ayush Patel. All rights reserved.
+import {
+  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, tabs, table, avatar,
+  formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, personName, person, team, org, myRank, isAdmin, isSuperadmin,
+  LEVELS, levelOf, options, peopleOptions, loadDirectory, loadMe, extLink, safeUrl, icon, cfg,
+} from './core.js';
+
+// ---------------------------------------------------------------------------
+// Org chart
+// ---------------------------------------------------------------------------
+export async function orgchart(el) {
+  const rows = await q(sb.from('org_positions').select('*').order('sort').order('title'));
+  const redraw = () => orgchart(el);
+  const holder = (p) => (p.holder_profile_id && person(p.holder_profile_id) ? person(p.holder_profile_id).full_name
+    : p.holder_org_id && org(p.holder_org_id) ? org(p.holder_org_id).name : p.holder_name);
+  const edit = (p, parentId) => formModal({ title: p ? 'Edit position' : 'Add a position',
+    fields: [{ name: 'title', label: 'Position', required: true, value: p && p.title },
+      { name: 'parent_id', label: 'Reports to', type: 'select', nullable: true, options: options(rows.filter((r) => !p || r.id !== p.id), (r) => r.title, 'Top of the chart'), value: p ? p.parent_id : parentId },
+      { name: 'holder_profile_id', label: 'Held by a member', type: 'select', nullable: true, options: peopleOptions('Nobody'), value: p && p.holder_profile_id },
+      { name: 'holder_org_id', label: 'Or held by an organisation', type: 'select', nullable: true, options: options(state.orgs, (o) => o.name, 'None'), value: p && p.holder_org_id },
+      { name: 'holder_name', label: 'Or a name, for someone without an account', value: p && p.holder_name },
+      { name: 'note', label: 'Note', value: p && p.note, placeholder: 'Advisory, Acting, Term 2026–27' },
+      { name: 'sort', label: 'Order among siblings', type: 'number', value: p ? p.sort : 1, required: true }],
+    onSubmit: async (v) => { await q(p ? sb.from('org_positions').update(v).eq('id', p.id) : sb.from('org_positions').insert(v)); redraw(); } });
+  const node = (p) => {
+    const kids = rows.filter((r) => r.parent_id === p.id);
+    const name = holder(p);
+    return h('li', null,
+      h('div', { class: `org-node${name ? '' : ' is-vacant'}` },
+        h('span', { class: 'org-title' }, p.title),
+        h('strong', { class: 'org-holder' }, name || 'Vacant'),
+        p.note ? h('span', { class: 'org-note' }, p.note) : null,
+        isAdmin() ? h('div', { class: 'org-tools' },
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Add a position under ${p.title}`, onclick: () => edit(null, p.id) }, icon('plus', 15)),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${p.title}`, onclick: () => edit(p) }, icon('pencil', 15)),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove ${p.title}`, onclick: () => confirmAction(`Remove “${p.title}”?`, kids.length ? 'The positions under it are removed too.' : 'This cannot be undone.', 'Remove',
+            async () => { await q(sb.from('org_positions').delete().eq('id', p.id)); redraw(); }) }, icon('trash', 15))) : null),
+      kids.length ? h('ul', null, kids.map(node)) : null);
+  };
+  const roots = rows.filter((r) => !r.parent_id || !rows.some((x) => x.id === r.parent_id));
+  page(el, { title: 'Org chart', lead: isAdmin() ? 'Who holds which office. Add, move or rename positions as the organisation changes.' : 'Who holds which office.',
+    actions: [isAdmin() ? btn('Add a position', () => edit(), 'primary', 'plus') : null] },
+  roots.length ? h('div', { class: 'org-scroll', tabindex: '0', role: 'region', 'aria-label': 'Org chart' }, h('ul', { class: 'org' }, roots.map(node))) : empty('The org chart is empty.'));
+}
+
+// ---------------------------------------------------------------------------
+// Teams and sub-teams
+// ---------------------------------------------------------------------------
+const loadMembers = () => q(sb.from('team_members').select('*'));
+const canManage = (t, members) => myRank() >= 60 || t.created_by === state.me.id || members.some((m) => m.team_id === t.id && m.profile_id === state.me.id && m.role === 'lead');
+
+function teamForm(el, t, parentId) {
+  formModal({ title: t ? 'Edit team' : parentId ? 'Create a sub-team' : 'Create a team',
+    fields: [{ name: 'name', label: 'Team name', required: true, value: t && t.name },
+      { name: 'purpose', label: 'What is it for?', type: 'textarea', rows: 3, value: t && t.purpose },
+      { name: 'parent_id', label: 'Part of', type: 'select', nullable: true, options: options(state.teams.filter((x) => !t || x.id !== t.id), (x) => x.name, 'Not part of another team'), value: t ? t.parent_id : parentId },
+      { name: 'is_open', label: 'Open team', type: 'checkbox', value: t ? t.is_open : true, hint: ' Any member can join. Leave off to add people yourself.' }],
+    onSubmit: async (v) => {
+      const saved = t ? (await q(sb.from('teams').update(v).eq('id', t.id).select()))[0] : await q(sb.from('teams').insert(v).select().single());
+      await loadDirectory();
+      if (location.hash === `#/teams/${saved.id}`) teams(el, saved.id); else go(`teams/${saved.id}`);
+    } });
+}
+
+export async function teams(el, id) {
+  const members = await loadMembers();
+  if (id) return teamDetail(el, id, members);
+  const live = state.teams.filter((t) => !t.archived);
+  const row = (t, depth) => {
+    const mine = members.filter((m) => m.team_id === t.id);
+    return [h('a', { class: 'list-item', href: `#/teams/${t.id}`, style: `--depth:${depth}` },
+      h('div', { class: depth ? 'indent' : null }, h('h3', null, depth ? icon('right', 14) : null, t.name), t.purpose ? h('p', { class: 'muted' }, t.purpose) : null),
+      h('div', { class: 'tags' }, badge(`${mine.filter((m) => m.profile_id).length} people`, 'muted'),
+        mine.some((m) => m.organisation_id) ? badge(`${mine.filter((m) => m.organisation_id).length} org`, 'muted') : null,
+        mine.some((m) => m.profile_id === state.me.id) ? badge('You are in', 'good') : null, t.is_open ? null : badge('By invitation', 'muted'))),
+    ...live.filter((c) => c.parent_id === t.id).flatMap((c) => row(c, depth + 1))];
+  };
+  const roots = live.filter((t) => !t.parent_id || !live.some((x) => x.id === t.parent_id));
+  page(el, { title: 'Teams', lead: 'Anyone can start a team or a sub-team and choose the people and organisations on it.',
+    actions: [btn('Create a team', () => teamForm(el), 'primary', 'plus')] },
+  roots.length ? h('div', { class: 'list' }, roots.flatMap((t) => row(t, 0))) : empty('No teams yet.', btn('Create the first team', () => teamForm(el), 'primary')));
+}
+
+async function teamDetail(el, id, members) {
+  const t = team(id);
+  if (!t) return page(el, { title: 'Team not found', back: ['#/teams', 'Teams'] }, empty('It may have been removed.'));
+  const mine = members.filter((m) => m.team_id === id);
+  const me = mine.find((m) => m.profile_id === state.me.id);
+  const manage = canManage(t, members);
+  const redraw = async () => { await loadDirectory(); teams(el, id); };
+  const run = (fn, done) => async () => { if (await attempt(fn, done)) redraw(); };
+  const add = () => formModal({ title: 'Add to the team', submit: 'Add',
+    intro: 'Choose a member, an organisation, or both.',
+    fields: [{ name: 'profile_id', label: 'Member', type: 'select', nullable: true, options: options([...state.people.values()].filter((p) => p.status === 'active' && !mine.some((m) => m.profile_id === p.id)), (p) => p.full_name, 'No one') },
+      { name: 'role', label: 'Role', type: 'select', value: 'member', options: [['member', 'Member'], ['lead', 'Team lead']] },
+      { name: 'organisation_id', label: 'Organisation', type: 'select', nullable: true, options: options(state.orgs.filter((o) => !mine.some((m) => m.organisation_id === o.id)), (o) => o.name, 'None'), hint: 'Not listed? Add it under Organisations first.' }],
+    onSubmit: async (v) => {
+      if (!v.profile_id && !v.organisation_id) throw new Error('Choose a member or an organisation.');
+      if (v.profile_id) await q(sb.from('team_members').insert({ team_id: id, profile_id: v.profile_id, role: v.role }));
+      if (v.organisation_id) await q(sb.from('team_members').insert({ team_id: id, organisation_id: v.organisation_id }));
+      redraw();
+    } });
+  const [talks, goals, events] = await Promise.all([
+    q(sb.from('discussions').select('id,title,created_at').eq('team_id', id).order('created_at', { ascending: false }).limit(5)),
+    q(sb.from('milestones').select('id,title,status,due_on').eq('team_id', id).order('due_on')),
+    q(sb.from('events').select('id,title,starts_at,status').eq('team_id', id).order('starts_at')),
+  ]);
+  const subs = state.teams.filter((x) => x.parent_id === id && !x.archived);
+  const people = mine.filter((m) => m.profile_id).sort((a, b) => (a.role === b.role ? 0 : a.role === 'lead' ? -1 : 1));
+  const parent = t.parent_id && team(t.parent_id);
+  page(el, { title: t.name, lead: t.purpose, back: parent ? [`#/teams/${parent.id}`, parent.name] : ['#/teams', 'Teams'], actions: [
+    !me && t.is_open ? btn('Join team', run(() => q(sb.from('team_members').insert({ team_id: id, profile_id: state.me.id, role: 'member' })), 'You joined the team.'), 'primary') : null,
+    manage ? btn('Add people or organisations', add, 'primary', 'plus') : null,
+    btn('Create a sub-team', () => teamForm(el, null, id)),
+    manage ? btn('Edit', () => teamForm(el, t), 'default', 'pencil') : null,
+    me && t.created_by !== state.me.id ? btn('Leave', run(() => q(sb.from('team_members').delete().eq('id', me.id)), 'You left the team.')) : null,
+    t.created_by === state.me.id || isAdmin() ? btn('Delete team', () => confirmAction(`Delete “${t.name}”?`, 'Its team discussions and milestones are removed with it.', 'Delete',
+      async () => { await q(sb.from('teams').delete().eq('id', id)); await loadDirectory(); go('teams'); }), 'danger') : null,
+  ] },
+  h('div', { class: 'tags' }, t.is_open ? badge('Open to join', 'good') : badge('By invitation', 'muted'), meta(`Started by ${personName(t.created_by)}`, fmtDate(t.created_at))),
+  section(`People (${people.length})`, people.length ? h('ul', { class: 'roster' }, people.map((m) => h('li', null, avatar(personName(m.profile_id)),
+    h('div', null, h('strong', null, personName(m.profile_id)), h('small', { class: 'cell-sub' }, (person(m.profile_id) || {}).affiliation || '')),
+    m.role === 'lead' ? badge('Lead', 'info') : null,
+    manage ? h('div', { class: 'row-actions' },
+      btn(m.role === 'lead' ? 'Make member' : 'Make lead', run(() => q(sb.from('team_members').update({ role: m.role === 'lead' ? 'member' : 'lead' }).eq('id', m.id))), 'ghost'),
+      btn('Remove', run(() => q(sb.from('team_members').delete().eq('id', m.id)), 'Removed from the team.'), 'ghost')) : null))) : empty('Nobody is on this team yet.')),
+  section(`Organisations (${mine.filter((m) => m.organisation_id).length})`, mine.some((m) => m.organisation_id)
+    ? h('ul', { class: 'roster' }, mine.filter((m) => m.organisation_id).map((m) => h('li', null, h('span', { class: 'avatar avatar-org', 'aria-hidden': 'true' }, icon('building', 16)),
+      h('div', null, h('strong', null, (org(m.organisation_id) || {}).name || 'Organisation'), h('small', { class: 'cell-sub' }, (org(m.organisation_id) || {}).kind || '')),
+      manage ? h('div', { class: 'row-actions' }, btn('Remove', run(() => q(sb.from('team_members').delete().eq('id', m.id)), 'Removed from the team.'), 'ghost')) : null)))
+    : h('p', { class: 'muted' }, 'No organisations are part of this team.')),
+  subs.length ? section('Sub-teams', h('div', { class: 'list' }, subs.map((s) => h('a', { class: 'list-item', href: `#/teams/${s.id}` }, h('div', null, h('h3', null, s.name), s.purpose ? h('p', { class: 'muted' }, s.purpose) : null))))) : null,
+  talks.length || goals.length || events.length ? section('Team activity', h('div', { class: 'grid grid-3' },
+    card(null, h('h3', null, 'Discussions'), talks.length ? h('ul', { class: 'plain' }, talks.map((d) => h('li', null, h('a', { href: `#/discussions/${d.id}` }, d.title)))) : h('p', { class: 'muted' }, 'None yet.')),
+    card(null, h('h3', null, 'Milestones'), goals.length ? h('ul', { class: 'plain' }, goals.map((g) => h('li', null, h('a', { href: '#/milestones' }, g.title), ' ', statusBadge(g.status)))) : h('p', { class: 'muted' }, 'None yet.')),
+    card(null, h('h3', null, 'Events'), events.length ? h('ul', { class: 'plain' }, events.map((e) => h('li', null, h('a', { href: `#/calendar/${e.id}` }, e.title), h('small', { class: 'cell-sub' }, fmtDate(e.starts_at))))) : h('p', { class: 'muted' }, 'None yet.')))) : null);
+}
+
+// ---------------------------------------------------------------------------
+// Members and organisations
+// ---------------------------------------------------------------------------
+export function editProfile(done) {
+  const me = state.me;
+  formModal({ title: 'Your profile',
+    fields: [{ name: 'full_name', label: 'Name', required: true, value: me.full_name, autocomplete: 'name' },
+      { name: 'affiliation', label: 'University or organisation', value: me.affiliation }, { name: 'city', label: 'City', value: me.city },
+      { name: 'bio', label: 'About you', type: 'textarea', rows: 3, value: me.bio }],
+    onSubmit: async (v) => { await q(sb.from('profiles').update(v).eq('id', me.id)); await loadMe(); await loadDirectory(); done(); } });
+}
+
+export async function members(el, id, sub) {
+  const all = [...state.people.values()].filter((p) => p.status === 'active');
+  const filter = sub || 'all';
+  const shown = all.filter((p) => filter === 'all' || p.level === filter).sort((a, b) => levelOf(b.level).rank - levelOf(a.level).rank || a.full_name.localeCompare(b.full_name));
+  const used = LEVELS.filter((l) => all.some((p) => p.level === l.key));
+  page(el, { title: 'Members', lead: `${all.length} active ${all.length === 1 ? 'member' : 'members'}.`,
+    actions: [btn('Edit my profile', () => editProfile(() => members(el, null, sub)), 'default', 'pencil'), isAdmin() ? h('a', { class: 'btn', href: '#/admin' }, 'Manage levels') : null] },
+  tabs([['all', 'All'], ...used.map((l) => [l.key, l.label])], filter, (k) => go(`members//${k}`)),
+  h('div', { class: 'grid grid-3' }, shown.map((p) => card({ class: 'card person' }, avatar(p.full_name),
+    h('div', null, h('h3', null, p.full_name || 'Unnamed member'), h('div', { class: 'tags' }, levelBadge(p)),
+      meta(p.affiliation, p.city), p.bio ? h('p', { class: 'muted' }, p.bio) : null)))));
+}
+
+export async function organisations(el) {
+  const redraw = async () => { await loadDirectory(); organisations(el); };
+  const KINDS = [['university', 'University'], ['association', 'Association'], ['company', 'Company'], ['government', 'Government'], ['partner', 'Partner'], ['other', 'Other']];
+  const edit = (o) => formModal({ title: o ? 'Edit organisation' : 'Add an organisation',
+    fields: [{ name: 'name', label: 'Name', required: true, value: o && o.name }, { name: 'short_name', label: 'Short name', value: o && o.short_name },
+      { name: 'kind', label: 'Type', type: 'select', required: true, options: KINDS, value: (o && o.kind) || 'university' }, { name: 'city', label: 'City', value: o && o.city },
+      { name: 'website', label: 'Website', type: 'url', value: o && o.website, placeholder: 'https://' }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 2, value: o && o.notes }],
+    onSubmit: async (v) => { await q(o ? sb.from('organisations').update(v).eq('id', o.id) : sb.from('organisations').insert(v)); redraw(); } });
+  page(el, { title: 'Organisations', lead: 'Universities, associations and partners. Anything listed here can be added to a team.',
+    actions: [btn('Add an organisation', () => edit(), 'primary', 'plus')] },
+  state.orgs.length ? table([
+    { label: 'Organisation', cell: (o) => h('div', null, h('strong', null, o.name), o.notes ? h('small', { class: 'cell-sub' }, o.notes) : null) },
+    { label: 'Type', cell: (o) => (KINDS.find(([k]) => k === o.kind) || [0, o.kind])[1] }, { label: 'City', cell: (o) => o.city },
+    { label: 'Website', cell: (o) => (safeUrl(o.website) ? extLink(o.website, 'Visit') : '') },
+    { label: '', cell: (o) => h('div', { class: 'row-actions' }, o.created_by === state.me.id || myRank() >= 60 ? btn('Edit', () => edit(o), 'ghost') : null,
+      isAdmin() ? btn('Remove', () => confirmAction(`Remove “${o.name}”?`, 'It is also removed from any team it is on.', 'Remove', async () => { await q(sb.from('organisations').delete().eq('id', o.id)); redraw(); }), 'ghost') : null) },
+  ], state.orgs) : empty('No organisations listed yet.'));
+}
+
+// ---------------------------------------------------------------------------
+// Admin console
+// ---------------------------------------------------------------------------
+export async function admin(el, id, sub) {
+  if (!isAdmin()) return page(el, { title: 'Admin' }, empty('This area is for admins.'));
+  const tab = sub || 'members';
+  const rows = await rpc('admin_members');
+  const waiting = rows.filter((r) => r.status === 'pending');
+  const redraw = async () => { await loadDirectory(); admin(el, null, tab); };
+  let body;
+  if (tab === 'log') {
+    const log = await q(sb.from('audit_log').select('*').order('at', { ascending: false }).limit(150));
+    body = log.length ? table([{ label: 'When', cell: (a) => fmtDateTime(a.at) }, { label: 'Who', cell: (a) => (a.actor ? personName(a.actor) : 'System') },
+      { label: 'Action', cell: (a) => `${a.action.replace(/_/g, ' ')} · ${a.entity.replace(/_/g, ' ')}` }, { label: 'What', cell: (a) => a.summary }], log) : empty('Nothing recorded yet.');
+  } else {
+    // Levels this admin is allowed to grant (the database enforces the same rule).
+    const grantable = LEVELS.filter((l) => (state.me.is_owner ? true : isSuperadmin() ? l.rank < 100 : l.rank < 90));
+    const locked = (r) => r.is_owner || r.id === state.me.id || (levelOf(r.level).rank >= 100 && !state.me.is_owner) || (levelOf(r.level).rank >= 90 && !isSuperadmin());
+    const setStatus = (r, status, done) => async () => { if (await attempt(() => rpc('set_member_status', { p_member: r.id, p_status: status }), done)) redraw(); };
+    const levelCell = (r) => {
+      if (locked(r)) return h('div', { class: 'tags' }, levelBadge(r));
+      const select = h('select', { 'aria-label': `Level for ${r.full_name}`, onchange: async () => {
+        if (!(await attempt(() => rpc('set_member_level', { p_member: r.id, p_level: select.value }), `${r.full_name} is now ${levelOf(select.value).label}.`))) select.value = r.level;
+        else redraw();
+      } }, grantable.map((l) => h('option', { value: l.key }, l.label)));
+      select.value = r.level;
+      return select;
+    };
+    const list = tab === 'waiting' ? waiting : rows;
+    body = list.length ? table([
+      { label: 'Member', cell: (r) => h('div', null, h('strong', null, r.full_name || 'Unnamed'), h('small', { class: 'cell-sub' }, r.email)) },
+      { label: 'Affiliation', cell: (r) => [r.affiliation, r.city].filter(Boolean).join(', ') },
+      { label: 'Level', cell: levelCell }, { label: 'Status', cell: (r) => statusBadge(r.status === 'pending' ? 'pending' : r.status) }, { label: 'Joined', cell: (r) => fmtDate(r.created_at) },
+      { label: '', cell: (r) => (locked(r) ? '' : h('div', { class: 'row-actions' },
+        r.status !== 'active' ? btn(r.status === 'pending' ? 'Approve' : 'Reinstate', setStatus(r, 'active', `${r.full_name} can now use the portal.`), 'primary') : null,
+        r.status === 'active' ? btn('Suspend', setStatus(r, 'suspended', `${r.full_name} is suspended.`), 'ghost') : null)) },
+    ], list) : empty('Nobody is waiting for approval.');
+  }
+  page(el, { title: 'Admin', lead: state.me.is_owner ? 'You are the owner: you can make anyone a superadmin or an admin.' : isSuperadmin() ? 'You can make members admins, and manage every level below.' : 'You can approve members and manage every level below Admin.',
+    actions: [h('a', { class: 'btn', href: '#/approvals//types' }, 'Request types')] },
+  tabs([['members', 'Members and levels'], ['waiting', 'Waiting to join', waiting.length], ['log', 'Activity log']], tab, (k) => go(`admin//${k}`)),
+  tab === 'members' ? h('p', { class: 'notice' }, icon('shield', 16), ` Owner: ${rows.filter((r) => r.is_owner).map((r) => r.full_name).join(', ') || 'not set'}. Support: `, h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email)) : null,
+  body);
+}
