@@ -1,10 +1,6 @@
 // ISRK portal — approvals: requests, approval lines and the request-type registry.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table,
-  formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, fmtMoney, personName, myRank, isAdmin, isSuperadmin,
-  levelOf, LEVELS, listBuilder, loadDirectory, lineSummary, icon, modal,
-} from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, tabs, table, formModal, confirmAction, attempt, go, ago, fmtDate, fmtDateTime, fmtMoney, personName, myRank, isAdmin, isSuperadmin, levelOf, LEVELS, listBuilder, loadDirectory, lineSummary, icon, modal, adminCan, readOnly } from './core.js';
 import { commentThread } from './views-talk.js';
 
 const ENTITY = {
@@ -156,13 +152,13 @@ async function requestDetail(el, id) {
     requestDetail(el, id);
   }, { note: 'Note' });
   const mineToAct = waitingForMe(r);
-  const canOverride = r.status === 'pending' && isSuperadmin() && !mineToAct;
+  const canOverride = r.status === 'pending' && adminCan('override') && !mineToAct;
   const step = r.steps[r.current_step];
   const answers = Object.entries((r.data && r.data.answers) || {});
   const record = r.entity ? recordSummary(r.entity, (r.data && r.data.record) || {}) : [];
   const dl = (rows) => h('dl', { class: 'facts' }, rows.flatMap(([k, v]) => [h('dt', null, k), h('dd', null, String(v))]));
   page(el, { title: r.title, back: ['#/approvals', 'Approvals'], actions: [
-    mineToAct || canOverride ? btn(canOverride ? 'Approve as superadmin' : 'Approve', act('approve', 'Approve this step?', `You are approving: ${step.label}.`, 'Approve'), 'primary', 'check') : null,
+    mineToAct || canOverride ? btn(canOverride ? 'Approve on their behalf' : 'Approve', act('approve', 'Approve this step?', `You are approving: ${step.label}.`, 'Approve'), 'primary', 'check') : null,
     mineToAct || canOverride ? btn('Reject', act('reject', 'Reject this request?', 'The person who raised it will see your note.', 'Reject'), 'danger') : null,
     r.status === 'pending' && (r.created_by === state.me.id || isAdmin()) ? btn('Withdraw', act('withdraw', 'Withdraw this request?', 'Any attached record goes back to draft.', 'Withdraw')) : null,
   ] },
