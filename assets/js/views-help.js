@@ -109,7 +109,7 @@ const FAQ = [
     ['I created an account. Why can I not get in?', () => ['Every new account is approved by an admin first. You will see "Waiting for approval" until then. If it takes long, write to ', mail(), '.']],
     ['I forgot my password.', () => ['On the sign-in page choose "Forgot your password?" and follow the link sent to your email. If no email arrives, write to ', mail(), '.']],
     ['Do I stay signed in?', () => ['Yes, on the same browser, until you sign out. The home page shows "Open dashboard" while you are signed in. Sign out on shared computers.']],
-    ['How do I change my name, university or city?', () => ['Click your name at the top of the page and edit your profile.']],
+    ['How do I change my name, university or city?', () => ['Click your name or picture at the top of the page and edit your profile.']],
   ]],
   ['Demo mode', [
     ['What is the Demo switch?', () => ['It shows a sample organisation instead of real ISRK records, so you can explore safely. Nothing you do in Demo mode is saved.']],
