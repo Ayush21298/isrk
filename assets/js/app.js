@@ -2,12 +2,13 @@
 // Copyright (c) Ayush Patel. All rights reserved.
 import {
   cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar,
-  toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, ago, personName,
+  toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, ago, personName, chooseDemo,
 } from './core.js';
 import { discussions, decisions } from './views-talk.js';
 import { approvals, loadRequests, waitingForMe } from './views-work.js';
 import { notices, mous, calendar, milestones, finance, social, groups } from './views-ops.js';
 import { orgchart, teams, members, organisations, admin, editProfile } from './views-org.js';
+import { guide, faq, voc } from './views-help.js';
 
 const root = document.getElementById('app');
 const NAV = [
@@ -16,9 +17,10 @@ const NAV = [
   ['Plan', [['calendar', 'Calendar', 'calendar'], ['milestones', 'Milestones', 'flag'], ['finance', 'Finance', 'wallet']]],
   ['Outreach', [['social', 'Social media', 'share'], ['groups', 'Groups', 'users'], ['mous', 'MoUs', 'file']]],
   ['Organisation', [['orgchart', 'Org chart', 'tree'], ['teams', 'Teams', 'team'], ['members', 'Members', 'idcard'], ['organisations', 'Organisations', 'building']]],
+  ['Help', [['guide', 'Usage guide', 'file'], ['faq', 'FAQ', 'chat'], ['voc', 'VOC corner', 'megaphone']]],
   ['Administration', [['admin', 'Admin', 'shield', () => isAdmin()]]],
 ];
-const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar, milestones, finance, social, groups, mous, orgchart, teams, members, organisations, admin };
+const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar, milestones, finance, social, groups, mous, orgchart, teams, members, organisations, admin, guide, faq, voc };
 
 // ---------------------------------------------------------------------------
 // Signed-out screens
@@ -111,11 +113,14 @@ function shell() {
     h('div', { class: 'scrim', onclick: () => { document.body.classList.remove('nav-open'); toggle.setAttribute('aria-expanded', 'false'); } }),
     h('div', { class: 'frame' },
       h('header', { class: 'top' }, toggle,
-        cfg.env === 'local' ? h('span', { class: 'badge badge-warn' }, 'Local preview · sample data') : h('span'),
+        cfg.env === 'local' ? h('span', { class: 'badge badge-warn' }, 'Local preview') : h('span'),
         h('div', { class: 'top-user' },
-          h('button', { type: 'button', class: 'user-btn', title: 'Edit my profile', onclick: () => editProfile(() => { shell(); route(); }) }, avatar(me.full_name),
+          state.settings.demo_visible ? demoSwitch() : null,
+          h('button', { type: 'button', class: 'user-btn', title: 'Edit my profile', onclick: () => editProfile(() => { shell(); route(); }) }, avatar(me.full_name, me),
             h('span', { class: 'user-text' }, h('strong', null, me.full_name || 'Member'))),
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sign out', onclick: () => sb.auth.signOut() }, icon('logout', 16), h('span', { class: 'hide-sm' }, 'Sign out')))),
+      state.demo ? h('div', { class: 'demo-bar', role: 'status' }, icon('globe', 16),
+        h('span', null, h('strong', null, 'Demo mode. '), 'You are looking at a sample organisation. Nothing you do here is saved. Switch Demo off to work with real ISRK data.')) : null,
       main,
       h('footer', { class: 'foot' },
         h('p', { class: 'foot-row' },
@@ -125,6 +130,22 @@ function shell() {
           h('span', null, h('span', { class: 'foot-key' }, 'Support'), h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email), ' · ',
             h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.website.replace(/^https?:\/\/|\/$/g, '')))),
         h('p', null, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`))));
+}
+
+// The Demo switch: sample data on or off for this member. The choice is saved with their account.
+function demoSwitch() {
+  const button = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(state.demo), title: 'Show sample data instead of real records',
+    onclick: async () => {
+      const on = !state.demo;
+      button.disabled = true;
+      try {
+        await chooseDemo(on);
+        await loadDirectory();
+        shell(); route();
+        toast(on ? 'Demo is on: you are looking at sample data.' : 'Demo is off: you are working with real data.');
+      } catch (e) { button.disabled = false; toast(e.message, 'bad'); }
+    } }, h('span', { class: 'switch-label' }, 'Demo'), h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-thumb' })));
+  return button;
 }
 
 async function refreshCounts() {
@@ -221,6 +242,8 @@ if (!configured) {
     h('p', { class: 'auth-links' }, h('a', { class: 'btn', href: `${cfg.base}/` }, 'Back to the ISRK portal home')));
 } else {
   window.addEventListener('hashchange', () => (state.session && main ? route() : start()));
+  // Rebuild the frame when something it shows has changed (for example the Demo settings).
+  window.addEventListener('isrk:reshell', () => { if (state.session && main) { shell(); route(); } });
   sb.auth.onAuthStateChange((event, session) => {
     const changed = (session && session.user.id) !== (state.session && state.session.user.id);
     state.session = session;
