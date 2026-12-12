@@ -62,13 +62,18 @@ are written to `.local/accounts.json`, which is never committed.
 4. Put the project URL and the publishable key in `_config.yml` and push.
 5. In the GitHub repository: Settings → Pages → deploy from `main`, then
    turn on "Enforce HTTPS".
+6. Connect an email sender in Supabase → Authentication → Emails → SMTP
+   settings, so that sign-up confirmations and password resets can be sent.
+7. Set the styled emails: `node scripts/email-templates.mjs --apply` (needs
+   `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF`). The emails are built
+   from one layout in that script and written to `supabase/templates/`.
 
 ## Before real members join
 
 - Suspend the two shared test accounts. The test admin in particular can see
   member email addresses and suspend members.
-- Turn on email confirmation in Supabase and connect an email sender, so
-  nobody can register with an address that is not theirs.
+- Keep email confirmation on in Supabase, so nobody can register with an
+  address that is not theirs.
 
 ## Licence
 
