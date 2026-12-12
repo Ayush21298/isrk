@@ -322,6 +322,8 @@ if (!configured) {
   window.addEventListener('isrk:refresh', () => liveRefresh(true));
   sb.auth.onAuthStateChange((event, session) => {
     const changed = (session && session.user.id) !== (state.session && state.session.user.id);
+    // Signing out forgets the page that was open, so the next person on this browser starts on their own dashboard.
+    if (state.session && !session && !recovering) history.replaceState(null, '', location.pathname + location.search);
     state.session = session;
     if (event === 'PASSWORD_RECOVERY') recovering = true;
     // Never call the data client from inside this callback: defer to the next tick.
