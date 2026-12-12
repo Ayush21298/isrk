@@ -1,9 +1,6 @@
 // ISRK portal — forms and surveys: build, share, answer, and read the results.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, clear, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt, modal, toast,
-  go, ago, fmtDateTime, toLocalInput, personName, myRank, isAdmin, peopleOptions, audienceOptions, scopeFields, scopeTags, download, fileSlug, copyLink, dueBadge, icon,
-} from './core.js';
+import { sb, q, rpc, state, h, clear, page, section, card, btn, badge, statusBadge, empty, meta, tabs, table, richText, formModal, confirmAction, attempt, modal, toast, go, ago, fmtDateTime, toLocalInput, personName, myRank, isAdmin, peopleOptions, audienceOptions, scopeFields, scopeTags, download, fileSlug, copyLink, dueBadge, icon, readOnly } from './core.js';
 import { toCsv } from './export.js';
 
 const KINDS = [['form', 'Form'], ['survey', 'Survey'], ['registration', 'Registration'], ['feedback', 'Feedback'], ['poll', 'Quick poll']];
@@ -202,7 +199,7 @@ async function formDetail(el, id, sub) {
   ]);
   const answered = done.length > 0;
   const mine = responses.find((r) => r.respondent_id === state.me.id) || null;
-  const mayAnswer = isOpen(f) && (!answered || (f.allow_edit && !f.anonymous));
+  const mayAnswer = !readOnly() && isOpen(f) && (!answered || (f.allow_edit && !f.anonymous));
   const maySeeResults = boss || f.results_to === 'audience' || (f.results_to === 'respondents' && answered);
   const tab = sub || (f.status === 'draft' || (mayAnswer && !answered) ? 'answer' : maySeeResults ? 'results' : 'answer');
   const redraw = (t) => (t ? go(`forms/${id}/${t}`) : formDetail(el, id, sub));
