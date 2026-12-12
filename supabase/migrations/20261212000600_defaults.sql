@@ -43,17 +43,8 @@ insert into public.workflows (key, name, description, entity, fields, steps, sta
      {"label": "Final approval", "level": "president"}]', 'registered');
 
 -- Starting org chart: offices only, no holders. Admins fill it in.
-with president as (
-  insert into public.org_positions (title, sort) values ('President', 1) returning id
-), vp as (
-  insert into public.org_positions (title, parent_id, sort)
-  select 'Vice President', id, 1 from president returning id
-), es as (
-  insert into public.org_positions (title, parent_id, sort)
-  select 'Executive Secretary', id, 2 from president returning id
-), embassy as (
-  insert into public.org_positions (title, parent_id, note, sort)
-  select 'Embassy of India', id, 'Advisory', 3 from president returning id
-)
-insert into public.org_positions (title, parent_id, sort)
-select 'University representatives', id, 1 from es;
+insert into public.org_positions (title, tier, note, sort) values
+  ('President', 'board', '', 1),
+  ('Embassy of India', 'board', 'Advisory member', 2),
+  ('Vice President', 'vice_president', '', 1),
+  ('Executive Secretary', 'executive_secretary', '', 1);
