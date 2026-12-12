@@ -1,0 +1,18 @@
+Copyright (c) 2026 Ayush Patel. All rights reserved.
+
+This repository contains the source of the ISRK (Indian Students &
+Researchers in Korea) portal published at https://ayushpatel.com/isrk/.
+
+All code, design, text, images and other content in this repository are the
+property of Ayush Patel. No part of it may be copied, modified, merged,
+published, distributed, sublicensed, sold or otherwise used, in whole or in
+part, without the prior written permission of the copyright owner.
+
+Logos and names of third-party organisations shown on the site remain the
+property of their respective owners.
+
+Third-party software: assets/vendor/supabase.js is the Supabase JavaScript
+client, (c) Supabase, used under the MIT License reproduced in
+assets/vendor/supabase.LICENSE.txt.
+
+Permission requests: contact@ayushpatel.com
