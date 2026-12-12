@@ -25,8 +25,8 @@ const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar,
 // ---------------------------------------------------------------------------
 // Signed-out screens
 // ---------------------------------------------------------------------------
-const brand = (href = `${cfg.base}/`, label = 'ISRK Portal home') => h('a', { class: 'brand', href, 'aria-label': label },
-  h('img', { class: 'brand-logo', src: `${cfg.base}/assets/img/isrk-mark.png`, alt: 'ISRK', width: 94, height: 40 }), h('span', { class: 'brand-tag' }, 'Portal'));
+const brand = (href = `${cfg.base}/`, label = 'ISRK Member Portal home') => h('a', { class: 'brand', href, 'aria-label': label },
+  h('img', { class: 'brand-logo', src: `${cfg.base}/assets/img/isrk-mark.png`, alt: 'ISRK', width: 94, height: 40 }), h('span', { class: 'brand-tag' }, 'Member Portal'));
 function themePicker() {
   const select = h('select', { 'data-theme-picker': '' });
   window.ISRKTheme.bind(select);
@@ -38,7 +38,7 @@ const supportLine = () => h('p', { class: 'auth-foot' }, `Owner: ${cfg.support.n
 function authScreen(title, lead, ...body) {
   document.body.className = 'is-auth';
   clear(root).append(h('main', { class: 'auth' }, brand(), h('div', { class: 'auth-card' }, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null, body), themePicker(), supportLine()));
-  document.title = `${title} · ISRK Portal`;
+  document.title = `${title} · ISRK Member Portal`;
 }
 function authForm(fields, label, onSubmit) {
   const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
@@ -98,12 +98,12 @@ let main;
 function shell() {
   document.body.className = 'is-app';
   const me = state.me;
-  const nav = h('nav', { class: 'side-nav', 'aria-label': 'Portal sections' }, NAV.map(([group, items]) => {
+  const nav = h('nav', { class: 'side-nav', 'aria-label': 'Member Portal sections' }, NAV.map(([group, items]) => {
     const visible = items.filter((i) => (!i[3] || i[3]()) && sectionOpen(i[0]));
     return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
       visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key, onclick: () => { if (location.hash === `#/${key}`) route(); } }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
   }));
-  const side = h('aside', { class: 'side', id: 'side' }, brand('#/dashboard', 'ISRK Portal dashboard'), nav, h('div', { class: 'side-foot' }, themePicker()));
+  const side = h('aside', { class: 'side', id: 'side' }, brand(`${cfg.base}/`, 'ISRK Member Portal home page'), nav, h('div', { class: 'side-foot' }, themePicker()));
   const toggle = h('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'side', 'aria-expanded': 'false',
     onclick: () => { const open = document.body.classList.toggle('nav-open'); toggle.setAttribute('aria-expanded', String(open)); } }, icon('menu', 22));
   main = h('main', { class: 'main', id: 'main', tabindex: '-1' });
@@ -113,6 +113,7 @@ function shell() {
     h('div', { class: 'scrim', onclick: () => { document.body.classList.remove('nav-open'); toggle.setAttribute('aria-expanded', 'false'); } }),
     h('div', { class: 'frame' },
       h('header', { class: 'top' }, toggle,
+        h('a', { class: 'btn btn-ghost home-link', href: `${cfg.base}/`, title: 'Go to the Member Portal home page' }, icon('globe', 16), h('span', { class: 'hide-sm' }, 'Home page')),
         cfg.env === 'local' ? h('span', { class: 'badge badge-warn' }, 'Local preview') : h('span'),
         h('div', { class: 'top-user' },
           state.settings.demo_visible ? demoSwitch() : null,
@@ -121,8 +122,6 @@ function shell() {
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sign out', onclick: () => sb.auth.signOut() }, icon('logout', 16), h('span', { class: 'hide-sm' }, 'Sign out')))),
       state.demo ? h('div', { class: 'demo-bar', role: 'status' }, icon('globe', 16),
         h('span', null, h('strong', null, 'Demo mode. '), 'You are looking at a sample organisation. Nothing you do here is saved. Switch Demo off to work with real ISRK data.')) : null,
-      readOnly() ? h('div', { class: 'demo-bar read-bar', role: 'status' }, icon('shield', 16),
-        h('span', null, h('strong', null, 'Read-only access. '), 'You can see what the organisation is doing. Nothing can be added or changed from this account, apart from your own profile.')) : null,
       main,
       h('footer', { class: 'foot' },
         h('p', { class: 'foot-row' },
