@@ -497,6 +497,20 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 }
 @media (max-width: 350px) { .switch-label { display: none; } }
 
+/* Phones: the sections most people need, one tap away at the bottom of the screen. */
+.tabbar { display: none; }
+@media (max-width: 700px) {
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: .25rem .3rem calc(.25rem + env(safe-area-inset-bottom, 0px)); background: var(--top-bg); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
+  .tabbar-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 52px; padding: .2rem; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: .72rem; font-weight: 600; text-decoration: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .tabbar-icon { position: relative; display: grid; place-items: center; width: 54px; height: 28px; border-radius: 999px; }
+  .tabbar-icon .count { position: absolute; top: -5px; right: 0; }
+  .tabbar-item.is-active { color: var(--navy); }
+  .tabbar-item.is-active .tabbar-icon { background: var(--info-bg); }
+  .foot-in { padding-bottom: calc(1.1rem + 62px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+}
+@media print { .tabbar { display: none; } }
+
 /* Phones: each table row becomes a card with the label beside its value. */
 @media (max-width: 700px) {
   .table-wrap tr { padding: .7rem .9rem; }
