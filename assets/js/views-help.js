@@ -1,4 +1,4 @@
-// ISRK portal — help: usage guide, FAQ and the VOC corner.
+// ISRK Member Portal — help: usage guide, FAQ and the VOC corner.
 // Copyright (c) Ayush Patel. All rights reserved.
 import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, tabs, icon, paragraphs, formModal, confirmAction, attempt, go, ago, fmtDate, personName, myRank, cfg, readOnly } from './core.js';
 
@@ -11,7 +11,8 @@ const mail = () => h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.e
 const GUIDE = [
   ['start', 'Getting started', 'home', () => [
     ['Create your account', ['Choose "Create an account" on the sign-in page and give your name, university or organisation, and city.', 'An admin approves every new account. Until then you see a "Waiting for approval" page; you do not need to do anything.']],
-    ['Find your way around', ['The menu on the left (the ☰ button on a phone) lists every area. The ', link('#/dashboard', 'Dashboard'), ' gathers what needs your attention: approvals waiting for you, open votes, coming events and milestones.', 'Click your name at the top to update your profile.']],
+    ['Find your way around', ['The menu on the left (the ☰ button on a phone) lists every area. The ', link('#/dashboard', 'Dashboard'), ' gathers what needs your attention: approvals and forms waiting for you, your deadlines, open votes, coming events and the latest minutes. It refreshes itself every minute.', 'Click your name at the top to update your profile and add a photo.']],
+    ['Your photo', ['Open your profile and choose a picture. It is cropped to a square and shown beside your name, in the Members directory and on the org chart. You can replace or remove it at any time; admins can do the same when needed.']],
     ['Make it comfortable', ['Pick a theme at the bottom of the menu: Light, Sand, Forest, Dim, Dark or High contrast. "Match my device" follows your phone or computer.']],
   ]],
   ['demo', 'Demo mode', 'globe', () => [
@@ -19,7 +20,10 @@ const GUIDE = [
     ['Working for real', ['Switch Demo off to see and change real ISRK data. The portal remembers your choice the next time you sign in, on any device.']],
   ]],
   ['levels', 'Levels', 'shield', () => [
-    ['What your level means', ['Every member has one level: Everyone, Embassy, Representative, Executive Secretary, Vice President, President, Admin or Superadmin. Your level decides what you can see, start and approve.', 'Your level is shown on the Dashboard. Admins set levels on the ', link('#/admin', 'Admin'), ' page.']],
+    ['What your level means', ['Every member has one level: Everyone, Representative, Executive Secretary, Vice President, President, Admin or Superadmin. Your level decides what you can see, start and approve.', 'Your level is shown on the Dashboard. Admins set levels on the ', link('#/admin', 'Admin'), ' page.']],
+    ['The Embassy', ['The Embassy of India has its own login as an advisory member of the Board. It can see what the organisation is doing, including team work. It does not add or change records.']],
+    ['Who sees each section', ['Admins choose, section by section, the lowest level that can open it, and separately whether the Embassy can. A section that is closed to you does not appear in your menu.']],
+    ['What admins may do', ['The superadmin decides which powers admins have: managing members, editing the org chart, changing visibility, Demo settings, photos, closing votes, exports and overriding an approval step. An admin can never change, suspend or remove a superadmin.']],
   ]],
   ['talk', 'Discussions, decisions and votes', 'chat', () => [
     ['Discussions', ['Start a thread for the whole organisation or for one of your teams in ', link('#/discussions', 'Discussions'), '. Choose who can read it, then reply underneath.']],
@@ -30,8 +34,17 @@ const GUIDE = [
     ['Following a request', [link('#/approvals', 'Approvals'), ' shows what is waiting for you, what you have raised, and the full history of each request with every signature and note.']],
     ['New kinds of request', ['Need something else approved, such as a reference letter? Under "Request types" any member can propose a new kind of request with its own approval line. Once an admin registers it, everyone can use it.']],
   ]],
+  ['records', 'Meetings, forms and documents', 'notes', () => [
+    ['Meetings and minutes', ['Record a meeting in ', link('#/meetings', 'Meetings & minutes'), ': who attended, the agenda, the minutes and what was decided. It stays a draft until you publish it.', 'Add action items with an owner and a deadline. The owner marks their item done, and open items appear in everybody\'s deadlines.']],
+    ['Forms and surveys', ['Build a registration, survey or poll in ', link('#/forms', 'Forms & surveys'), ' from a template or from scratch. Questions can be required, and can appear only when an earlier answer matches.', 'A form can be anonymous, can close on a date or after a number of answers, and shows live results. Owners download the answers as a spreadsheet file.']],
+    ['Documents', [link('#/documents', 'Documents'), ' holds shared texts such as policies, scripts and handbooks, in folders. Every edit keeps the earlier version, which can be viewed and restored. Documents can be downloaded and printed.']],
+  ]],
+  ['programs', 'Programs and deadlines', 'list', () => [
+    ['Programs', ['A program in ', link('#/programs', 'Programs'), ' is the running order of an occasion: each part with its length, owner, assignees and performers. Clock times and the program chart follow from the start time.', 'Under Material, track every video, song, script, caption, slide and piece of equipment: who is preparing it, by when, and whether it is ready.']],
+    ['Deadlines', [link('#/deadlines', 'Deadlines'), ' gathers every date in one list: milestones, action items, forms that close, program parts and material, votes and events. "Mine" shows what is yours; overdue items are marked.']],
+  ]],
   ['plan', 'Calendar, events and milestones', 'calendar', () => [
-    ['Events', ['Plan an event in the ', link('#/calendar', 'Calendar'), ', submit it for approval, and it appears for everyone once approved. Members answer Going, Maybe or Not going.']],
+    ['Events', ['Plan an event in the ', link('#/calendar', 'Calendar'), ', submit it for approval, and it appears for everyone once approved. Members answer Going, Maybe or Not going.', 'The calendar also shows meetings, programs and deadlines, so one month view tells you everything that is coming.']],
     ['Milestones', [link('#/milestones', 'Milestones'), ' track what the organisation or a team is working towards: who owns it, when it is due and how far along it is.']],
   ]],
   ['money', 'Finance', 'wallet', () => [
@@ -43,9 +56,15 @@ const GUIDE = [
     ['MoUs', [link('#/mous', 'MoUs'), ' keeps partner agreements with their dates, so renewals are not missed.']],
   ]],
   ['org', 'Org chart, teams and members', 'tree', () => [
-    ['Org chart', ['The ', link('#/orgchart', 'Org chart'), ' shows the Board, Vice Presidents, Executive Secretaries, and the university and regional representatives. Admins keep it up to date.']],
+    ['Org chart', ['The ', link('#/orgchart', 'Org chart'), ' shows the organisation level by level: the Board (the President, with the Embassy of India as advisory member), then the Vice Presidents, then the Executive Secretaries, then the university and regional representatives. Photos are shown where members have added one. Admins keep it up to date.']],
     ['Teams and sub-teams', ['Anyone can start a team in ', link('#/teams', 'Teams'), ', add members or whole organisations, and create sub-teams under it. Open teams can be joined freely.']],
     ['Members and organisations', [link('#/members', 'Members'), ' is the directory of approved members. ', link('#/organisations', 'Organisations'), ' lists partner bodies that can be added to teams.']],
+  ]],
+  ['admin', 'For admins', 'shield', () => [
+    ['Members and levels', ['On the ', link('#/admin', 'Admin'), ' page, approve new members, set levels, suspend an account, and replace or remove a photo.']],
+    ['Who sees what', ['Under "Who sees what", choose for each section the lowest level that can open it, and whether the Embassy can. The change takes effect at once and is written to the activity log.']],
+    ['Exports', ['Under "Export data", choose the sections and download them as an Excel workbook, CSV files, JSON or a printable report. Every export is logged.']],
+    ['Admin permissions', ['Superadmins see one more tab, "Admin permissions", where they tick what admins may do. Anything unticked is reserved for superadmins.']],
   ]],
   ['voice', 'Having your say', 'megaphone', () => [
     ['VOC corner', ['Use the ', link('#/voc', 'VOC corner'), ' for suggestions, problems, questions and thanks. You can keep an entry private. The Executive Secretary and above reply to each one.']],
@@ -54,7 +73,7 @@ const GUIDE = [
 ];
 
 export async function guide(el) {
-  page(el, { title: 'Portal usage guide', lead: 'A short tour of what the portal does and how to use each part.',
+  page(el, { title: 'Member Portal usage guide', lead: 'A short tour of what the Member Portal does and how to use each part.',
     actions: [h('a', { class: 'btn', href: '#/faq' }, 'FAQ'), h('a', { class: 'btn', href: '#/voc' }, 'VOC corner')] },
   h('nav', { class: 'guide-toc', 'aria-label': 'In this guide' }, GUIDE.map(([id, title, ic]) =>
     h('button', { type: 'button', class: 'guide-chip', onclick: () => { const t = document.getElementById(`guide-${id}`); if (t) { t.scrollIntoView({ block: 'start' }); t.focus(); } } }, icon(ic, 16), title))),
@@ -94,7 +113,10 @@ const FAQ = [
   ]],
   ['Levels and permissions', [
     ['What is my level and who sets it?', () => ['Your level is shown on the Dashboard. Admins set levels. The owner alone decides who is a superadmin.']],
-    ['Why can I not see or do something a colleague can?', () => ['What you can see and do depends on your level and on the teams you belong to. Ask an admin if you think your level is wrong.']],
+    ['Why can I not see or do something a colleague can?', () => ['What you can see and do depends on your level and on the teams you belong to. Admins can also close a section to some levels. Ask an admin if you think your level is wrong.']],
+    ['A section has gone from my menu.', () => ['An admin has closed it to your level. Nothing is lost: it returns as soon as it is opened again.']],
+    ['What can the Embassy see and do?', () => ['The Embassy sees the sections the admins show it, including team work. It does not add, change, vote, comment or approve. Drafts and admin-only records stay private.']],
+    ['Can an admin remove or suspend a superadmin?', () => ['No. Only the owner can change a superadmin, and nobody can change the owner. The superadmin also decides which powers admins have.']],
   ]],
   ['Approvals', [
     ['Who approves my request?', () => ['Each kind of request has a fixed approval line, shown on the request itself. It moves one step at a time, and you can follow it under ', link('#/approvals//raised', 'Approvals'), '.']],
@@ -110,10 +132,19 @@ const FAQ = [
     ['Who can create a team?', () => ['Any approved member. The person who creates a team leads it and can add members, organisations and sub-teams.']],
     ['Who can see an event?', () => ['Approved events are visible to all members. Events marked public also appear on the portal home page.']],
   ]],
+  ['Meetings, forms, documents and programs', [
+    ['Who can see minutes I am still writing?', () => ['Only you, the chair, the note-taker and leadership, until you choose "Publish minutes".']],
+    ['Is an anonymous form really anonymous?', () => ['Yes. Answers are stored without names. The portal only remembers that you answered, so you cannot answer twice. A form cannot be switched from anonymous to named later.']],
+    ['Can I change my answer to a form?', () => ['If the form allows it and is still open, open the form again and send your answer again. Anonymous answers cannot be changed.']],
+    ['I edited a document by mistake.', () => ['Open the document, choose History and restore the earlier version. Nothing is lost: the restore is itself kept as a new version.']],
+    ['Where do I see everything I have to do?', () => [link('#/deadlines', 'Deadlines'), ' lists every item with a date that is yours, across all sections, with overdue items first. The Dashboard shows the same at a glance.']],
+  ]],
   ['Privacy and support', [
-    ['Who can see my email address?', () => ['Only admins. Other members see your name, university or organisation, city and level.']],
+    ['Who can see my email address?', () => ['Only admins. Other members see your name, university or organisation, city, level and photo.']],
+    ['Who can see my photo?', () => ['Members of the Member Portal. The picture is stored as an ordinary web image, so anyone who is given its direct link could open it. Remove it at any time from your profile.']],
+    ['Can the organisation\'s data be taken out?', () => ['Yes. Admins can export members and records as Excel, CSV, JSON or a printable report. Each export is written to the activity log.']],
     ['Where do I send feedback or report a problem?', () => ['Use the ', link('#/voc', 'VOC corner'), '. For anything urgent or private, write to ', mail(), '.']],
-    ['Who runs the portal?', () => [`The portal is owned and developed by ${cfg.support.name} and supported by ${cfg.supporter.name}.`]],
+    ['Who runs the Member Portal?', () => [`The Member Portal is owned and developed by ${cfg.support.name} and supported by ${cfg.supporter.name}.`]],
   ]],
 ];
 
