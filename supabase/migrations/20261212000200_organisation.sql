@@ -127,13 +127,17 @@ create policy team_members_remove on public.team_members for delete to authentic
   using (app.can_manage_team(team_id) or profile_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
--- Org chart: a tree of positions, each held by a member, an organisation or a
--- named person who has no login yet. Admins maintain it.
+-- Org chart, in tiers: the Board (President, with the Embassy of India as
+-- advisory member), Vice Presidents, Executive Secretaries, and the university
+-- and regional representatives, who serve the whole organisation rather than
+-- reporting to one office. Each position is held by a member, an organisation
+-- or a named person who has no login yet. Admins maintain it.
 -- ---------------------------------------------------------------------------
 create table public.org_positions (
   id                uuid primary key default gen_random_uuid(),
   title             text not null check (length(trim(title)) > 0),
-  parent_id         uuid references public.org_positions (id) on delete cascade,
+  tier              text not null default 'board' check (tier in
+                    ('board', 'vice_president', 'executive_secretary', 'university_representative', 'regional_representative')),
   holder_profile_id uuid references public.profiles (id) on delete set null,
   holder_org_id     uuid references public.organisations (id) on delete set null,
   holder_name       text not null default '',
@@ -145,9 +149,9 @@ create table public.org_positions (
 alter table public.org_positions enable row level security;
 revoke all on public.org_positions from anon, authenticated;
 grant select, delete on public.org_positions to authenticated;
-grant insert (title, parent_id, holder_profile_id, holder_org_id, holder_name, note, sort)
+grant insert (title, tier, holder_profile_id, holder_org_id, holder_name, note, sort)
   on public.org_positions to authenticated;
-grant update (title, parent_id, holder_profile_id, holder_org_id, holder_name, note, sort)
+grant update (title, tier, holder_profile_id, holder_org_id, holder_name, note, sort)
   on public.org_positions to authenticated;
 
 create policy org_positions_read on public.org_positions for select to authenticated
