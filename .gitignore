@@ -1,0 +1,15 @@
+_site/
+.jekyll-cache/
+.jekyll-metadata
+.sass-cache/
+vendor/
+node_modules/
+.bundle/
+
+# Local preview settings, account lists and anything secret
+_config.local.yml
+.local/
+.env
+.env.*
+*.key
+*.token
