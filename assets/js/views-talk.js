@@ -1,10 +1,6 @@
 // ISRK portal — discussions, decisions and votes, and the shared comment thread.
 // Copyright (c) Ayush Patel. All rights reserved.
-import {
-  sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, avatar, tabs,
-  formModal, confirmAction, attempt, go, ago, fmtDateTime, personName, team, myRank, isAdmin, audienceLabel,
-  audienceOptions, options, myTeams, toLocalInput, listBuilder, clear, icon,
-} from './core.js';
+import { sb, q, rpc, state, h, page, section, card, btn, badge, statusBadge, empty, meta, paragraphs, avatar, tabs, formModal, confirmAction, attempt, go, ago, fmtDateTime, personName, team, myRank, isAdmin, audienceLabel, audienceOptions, options, myTeams, toLocalInput, listBuilder, clear, icon, adminCan, readOnly } from './core.js';
 
 const memberships = () => q(sb.from('team_members').select('team_id,profile_id').eq('profile_id', state.me.id));
 
@@ -25,7 +21,7 @@ export async function commentThread(entity, entityId, { closed } = {}) {
               ? h('button', { type: 'button', class: 'link-btn', onclick: async () => { if (await attempt(() => q(sb.from('comments').delete().eq('id', c.id)))) draw(); } }, 'Delete') : null),
           paragraphs(c.body)))))
         : h('p', { class: 'muted' }, 'No comments yet.'),
-      closed ? h('p', { class: 'muted' }, 'This thread is closed.')
+      closed ? h('p', { class: 'muted' }, 'This thread is closed.') : readOnly() ? null
         : h('form', { class: 'comment-form', onsubmit: async (e) => {
           e.preventDefault();
           if (await attempt(() => q(sb.from('comments').insert({ entity, entity_id: entityId, body: input.value.trim() })))) draw();
@@ -139,11 +135,11 @@ async function decisionDetail(el, id) {
   const vote = (i) => async () => { if (await attempt(() => rpc('cast_vote', { p_decision: id, p_option: i }), 'Your vote is recorded.')) decisionDetail(el, id); };
   const top = tally ? Math.max(1, ...tally.counts) : 1;
   page(el, { title: d.title, back: ['#/decisions', 'Decisions & votes'], actions: [
-    d.status === 'open' && (d.created_by === state.me.id || isAdmin()) && d.kind === 'vote'
+    d.status === 'open' && (d.created_by === state.me.id || adminCan('decisions')) && d.kind === 'vote'
       ? btn('Close and record outcome', () => formModal({ title: 'Close this vote', submit: 'Close vote',
         fields: [{ name: 'outcome', label: 'Outcome', type: 'textarea', rows: 3, required: true, hint: 'One or two sentences on what was decided.' }],
         onSubmit: async (v) => { await rpc('close_decision', { p_decision: id, p_outcome: v.outcome, p_cancel: false }); decisionDetail(el, id); } }), 'primary') : null,
-    d.status === 'open' && (d.created_by === state.me.id || isAdmin()) && d.kind === 'vote'
+    d.status === 'open' && (d.created_by === state.me.id || adminCan('decisions')) && d.kind === 'vote'
       ? btn('Cancel vote', () => confirmAction('Cancel this vote?', 'Votes already cast are kept but no outcome is recorded.', 'Cancel vote',
         async () => { await rpc('close_decision', { p_decision: id, p_outcome: '', p_cancel: true }); decisionDetail(el, id); }), 'danger') : null,
   ] },
