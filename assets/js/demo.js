@@ -62,13 +62,14 @@ export function refreshSelf() {
 // ---------------------------------------------------------------------------
 // Who can see what (the same rules as the database's row-level security)
 // ---------------------------------------------------------------------------
-const ENTITY_TABLE = { discussion: 'discussions', decision: 'decisions', request: 'requests', event: 'events', milestone: 'milestones' };
+const ENTITY_TABLE = { discussion: 'discussions', decision: 'decisions', request: 'requests', event: 'events', milestone: 'milestones', meeting: 'meetings', document: 'documents', program: 'programs' };
 function scoped(r) {
   return myRank() >= 10 && (r.created_by === me().id || myRank() >= 90 || (myRank() >= (r.min_rank || 0) && (!r.team_id || onTeam(r.team_id))));
 }
 function seesRequest(r) {
   return myRank() >= 10 && (r.created_by === me().id || myRank() >= 60 || (r.steps || []).some((s) => s.level === me().level));
 }
+const managesForm = (f) => f.created_by === me().id || f.owner_id === me().id || myRank() >= 90;
 function visible(table, r) {
   const mine = r.created_by === me().id;
   const rank = myRank();
@@ -88,6 +89,15 @@ function visible(table, r) {
     case 'audit_log': return rank >= 90;
     case 'voc_items': return !r.is_private || mine || rank >= 60;
     case 'voc_support': { const v = find('voc_items', r.item_id); return Boolean(v && visible('voc_items', v)); }
+    case 'meetings': return scoped(r) && (r.status === 'published' || mine || r.recorder_id === me().id || r.chair_id === me().id || rank >= 60);
+    case 'meeting_actions': { const m = find('meetings', r.meeting_id); return Boolean(m && visible('meetings', m)); }
+    case 'forms': return scoped(r) && (r.status !== 'draft' || managesForm(r));
+    case 'form_responses': { const f = find('forms', r.form_id); return r.respondent_id === me().id || Boolean(f && managesForm(f)); }
+    case 'form_respondents': return r.profile_id === me().id;
+    case 'documents': return scoped(r) && (r.status !== 'draft' || mine || r.owner_id === me().id || rank >= 60);
+    case 'document_versions': { const d = find('documents', r.document_id); return Boolean(d && visible('documents', d)); }
+    case 'programs': return scoped(r);
+    case 'program_items': case 'program_resources': { const p = find('programs', r.program_id); return Boolean(p && scoped(p)); }
     case 'votes': return false;
     default: return true;
   }
@@ -103,7 +113,9 @@ const TESTS = {
   lt: (a, b) => a !== null && a < b, lte: (a, b) => a !== null && a <= b, in: (a, b) => b.some((x) => same(a, x)),
   is: (a, b) => (b === null ? a === null || a === undefined : a === b),
 };
-const CASCADE = ['team_id', 'parent_id', 'event_id', 'decision_id', 'item_id', 'channel_id', 'request_id', 'entity_id'];
+const CASCADE = ['team_id', 'parent_id', 'decision_id', 'item_id', 'channel_id', 'request_id', 'entity_id', 'meeting_id', 'form_id', 'document_id', 'program_id'];
+// Records that only point at an event keep existing when the event is removed.
+const CASCADE_EVENT = ['event_rsvps'];
 
 function fill(table, input) {
   const row = {};
@@ -148,7 +160,15 @@ class Query {
       if (!this.returning) return null;
     } else if (this.op === 'update') {
       rows = this.matches();
-      rows.forEach((r) => Object.assign(r, clone(this.payload)));
+      rows.forEach((r) => {
+        // Documents keep their previous text as a version, exactly as the database does.
+        if (this.table === 'documents' && ((this.payload.title !== undefined && this.payload.title !== r.title) || (this.payload.body !== undefined && this.payload.body !== r.body))) {
+          db.document_versions.push({ id: uuid(), document_id: r.id, version: r.version, title: r.title, body: r.body, saved_by: r.updated_by || r.created_by, saved_at: r.updated_at });
+          Object.assign(r, { version: r.version + 1, updated_by: me().id, updated_at: now() });
+        }
+        Object.assign(r, clone(this.payload));
+        if ('updated_at' in r && this.table !== 'documents') r.updated_at = now();
+      });
       if (!this.returning) return null;
     } else if (this.op === 'delete') {
       rows = this.matches();
@@ -156,7 +176,11 @@ class Query {
       db[this.table] = db[this.table].filter((r) => !gone.has(r));
       for (const r of rows) {
         if (!r.id) continue;
-        for (const t of Object.keys(db)) db[t] = db[t].filter((x) => !CASCADE.some((c) => x[c] === r.id));
+        if (this.table === 'program_items') db.program_resources.forEach((x) => { if (x.item_id === r.id) x.item_id = null; });
+        for (const t of Object.keys(db)) {
+          if (this.table === 'events' && !CASCADE_EVENT.includes(t)) { db[t].forEach((x) => { if (x.event_id === r.id) x.event_id = null; }); continue; }
+          db[t] = db[t].filter((x) => !CASCADE.some((c) => x[c] === r.id) && !(this.table === 'events' && x.event_id === r.id));
+        }
       }
       if (!this.returning) return null;
     } else {
@@ -317,6 +341,59 @@ const RPC = {
     if (myRank() < 90) fail('Only admins can list member emails.');
     return clone(db.profiles).sort((a, b) => cmp(a.created_at, b.created_at)).map((p) => ({ ...p,
       email: p.id === me().id ? ctx.email() : `${p.full_name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '')}@sample.invalid` }));
+  },
+  submit_form({ p_form, p_answers }) {
+    const f = find('forms', p_form);
+    if (!f || !visible('forms', f)) fail('Form not found.');
+    if (f.status !== 'open') fail('This form is not open for answers.');
+    if (f.closes_at && f.closes_at <= now()) fail('This form has closed.');
+    const already = db.form_respondents.some((r) => r.form_id === f.id && r.profile_id === me().id);
+    if (already && (f.anonymous || !f.allow_edit)) fail('You have already answered this form.');
+    if (!already && f.max_responses && db.form_respondents.filter((r) => r.form_id === f.id).length >= f.max_responses) fail('This form has reached its limit of answers.');
+    const answers = p_answers || {};
+    const clean = {};
+    for (const x of f.fields) {
+      if (x.type === 'section') continue;
+      if (x.show_if && x.show_if.field) { const v = answers[x.show_if.field]; if (!(Array.isArray(v) ? v.includes(x.show_if.equals) : String(v ?? '') === String(x.show_if.equals ?? ''))) continue; }
+      const v = answers[x.id];
+      if (v === undefined || v === null || String(v).trim() === '' || (Array.isArray(v) && !v.length)) { if (x.required) fail(`Please answer: ${x.label}`); continue; }
+      if (['choice', 'dropdown'].includes(x.type) && !x.options.includes(String(v))) fail(`Unknown choice for: ${x.label}`);
+      if (x.type === 'multi' && (!Array.isArray(v) || v.some((o) => !x.options.includes(o)))) fail(`Unknown choice for: ${x.label}`);
+      if (['scale', 'rating', 'number'].includes(x.type) && !/^-?[0-9]+(\.[0-9]+)?$/.test(String(v))) fail(`A number is needed for: ${x.label}`);
+      clean[x.id] = v;
+    }
+    if (already) {
+      Object.assign(db.form_responses.find((r) => r.form_id === f.id && r.respondent_id === me().id), { answers: clean, updated_at: now() });
+      return null;
+    }
+    const row = fill('form_responses', { form_id: f.id, respondent_id: f.anonymous ? null : me().id, answers: clean });
+    db.form_responses.push(row);
+    db.form_respondents.push({ form_id: f.id, profile_id: me().id, responded_at: now() });
+    return f.anonymous ? null : row.id;
+  },
+  form_results({ p_form }) {
+    const f = find('forms', p_form);
+    if (!f || !visible('forms', f)) fail('Form not found.');
+    if (!managesForm(f)) {
+      if (f.results_to === 'owners') fail('Only the owners of this form can see its results.');
+      if (f.results_to === 'respondents' && !db.form_respondents.some((r) => r.form_id === f.id && r.profile_id === me().id)) fail('The results are shown once you have answered.');
+    }
+    const rows = db.form_responses.filter((r) => r.form_id === f.id);
+    const fields = {};
+    for (const x of f.fields) {
+      if (x.type === 'section') continue;
+      const given = rows.filter((r) => r.answers[x.id] !== undefined).map((r) => r.answers[x.id]);
+      const tally = (list) => list.reduce((m, v) => { m[v] = (m[v] || 0) + 1; return m; }, {});
+      if (x.type === 'multi') fields[x.id] = { answered: given.length, counts: tally(given.flat()) };
+      else if (['choice', 'dropdown', 'yesno', 'scale', 'rating'].includes(x.type)) fields[x.id] = { answered: given.length, counts: tally(given.map(String)) };
+      else if (x.type === 'number') { const n = given.map(Number); fields[x.id] = { answered: n.length, avg: n.length ? Math.round((n.reduce((s, v) => s + v, 0) / n.length) * 100) / 100 : null, min: n.length ? Math.min(...n) : null, max: n.length ? Math.max(...n) : null }; }
+      else fields[x.id] = { answered: given.length };
+    }
+    return { total: rows.length, fields };
+  },
+  log_export() {
+    if (myRank() < 90) fail("Only admins can export the organisation's data.");
+    return null;
   },
   respond_voc({ p_item, p_status, p_response = '' }) {
     if (myRank() < 60) fail('Only the Executive Secretary and above can reply here.');
