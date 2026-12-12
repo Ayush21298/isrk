@@ -282,13 +282,33 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // The portal's own emails, written by scripts/email-templates.mjs.
+      "template": {
+        "confirmation": {
+          "subject": "Confirm your ISRK Member Portal account",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "recovery": {
+          "subject": "Reset your ISRK Member Portal password",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "magic_link": {
+          "subject": "Your ISRK Member Portal sign-in link",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "email_change": {
+          "subject": "Confirm your new ISRK Member Portal email address",
+          "content_path": "./supabase/templates/email_change.html"
+        },
+        "invite": {
+          "subject": "You are invited to the ISRK Member Portal",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "reauthentication": {
+          "subject": "Your ISRK Member Portal confirmation code",
+          "content_path": "./supabase/templates/reauthentication.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
