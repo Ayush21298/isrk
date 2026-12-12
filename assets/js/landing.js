@@ -3,7 +3,22 @@
 (function () {
   var cfg = window.ISRK_CONFIG;
   if (!cfg || !cfg.apiUrl || !cfg.apiKey || !window.supabase) return;
-  var sb = window.supabase.createClient(cfg.apiUrl, cfg.apiKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  // Same stored session as the portal, so a signed-in member stays signed in here.
+  var session = window.ISRKSession;
+  var sb = window.supabase.createClient(cfg.apiUrl, cfg.apiKey, { auth: { storageKey: session ? session.key : 'isrk-auth', detectSessionInUrl: false } });
+  if (session) {
+    // Fires once the stored session has been checked (and renewed or dropped), and on sign-out.
+    sb.auth.onAuthStateChange(function () { setTimeout(session.apply, 0); });
+    document.querySelectorAll('[data-sign-out]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        sb.auth.signOut().catch(function () { /* drop the local session regardless */ }).then(function () {
+          try { localStorage.removeItem(session.key); } catch (e) { /* nothing stored */ }
+          b.disabled = false; session.apply();
+        });
+      });
+    });
+  }
   var feed = document.getElementById('public-feed');
   var fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
