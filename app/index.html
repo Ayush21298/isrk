@@ -10,7 +10,7 @@ sitemap: false
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'{% if site.supabase_url != '' %} {{ site.supabase_url }}{% endif %}; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:{% if site.supabase_url != '' %} {{ site.supabase_url }}{% endif %}; connect-src 'self'{% if site.supabase_url != '' %} {{ site.supabase_url }}{% endif %}; base-uri 'self'; form-action 'self'; object-src 'none'">
   <title>ISRK Portal</title>
   <link rel="icon" href="{{ '/assets/img/favicon.png' | relative_url }}" type="image/png">
   <link rel="apple-touch-icon" href="{{ '/assets/img/apple-touch-icon.png' | relative_url }}">
