@@ -4,7 +4,7 @@ The working space of Indian Students & Researchers in Korea (ISRK), published
 at <https://ayushpatel.com/isrk/>.
 
 Owner and superadmin: Ayush Patel · Supported by IITAAK ·
-Support: contact@ayushpatel.com
+Support: isrk@ayushpatel.com
 
 ## How it is put together
 
