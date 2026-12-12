@@ -41,7 +41,7 @@ are written to `.local/accounts.json`, which is never committed.
 ## Go live
 
 1. Create a Supabase project and apply the migrations: `npx supabase link`,
-   then `npx supabase db push`.
+   then `npx supabase db push --remote`.
 2. In Supabase → Authentication → URL configuration, set the site URL to
    `https://ayushpatel.com/isrk/app/`.
 3. Create the owner and the two shared test accounts (one Admin, one ordinary
