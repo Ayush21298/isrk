@@ -176,8 +176,12 @@ async function seedDemo() {
   await owner.patch(`org_positions?id=eq.${positions['Vice President']}`, { holder_profile_id: vp.id });
   await owner.patch(`org_positions?id=eq.${positions['Executive Secretary']}`, { holder_profile_id: es.id });
   await owner.patch(`org_positions?id=eq.${positions['Embassy of India']}`, { holder_org_id: orgs['Embassy of India, Seoul'] });
-  await owner.add('org_positions', { title: 'Seoul & Gyeonggi representative', parent_id: positions['University representatives'], holder_profile_id: rep.id, sort: 1 });
-  await owner.add('org_positions', { title: 'Daejeon representative', parent_id: positions['University representatives'], sort: 2 });
+  await owner.add('org_positions', { title: 'Vice President', tier: 'vice_president', sort: 2 });
+  await owner.add('org_positions', { title: 'Sample University', tier: 'university_representative', holder_profile_id: rep.id, sort: 1 });
+  await owner.add('org_positions', { title: 'Sample Institute of Technology', tier: 'university_representative', holder_profile_id: member.id, sort: 2 });
+  await owner.add('org_positions', { title: 'Seoul & Gyeonggi', tier: 'regional_representative', holder_profile_id: rep.id, sort: 1 });
+  await owner.add('org_positions', { title: 'Daejeon & Chungcheong', tier: 'regional_representative', sort: 2 });
+  await owner.add('org_positions', { title: 'Busan & Gyeongsang', tier: 'regional_representative', sort: 3 });
 
   // Teams and sub-teams.
   const culture = await rep.add('teams', { name: 'Events & Culture', purpose: 'Festivals, sports days and community gatherings.' });
