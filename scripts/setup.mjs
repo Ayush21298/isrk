@@ -326,5 +326,19 @@ async function seedDemo() {
   await submit(rep, 'sponsorship', 'Catering sponsor for Republic Day', null, 'Lunch for 300 in exchange for a banner and a mention.',
     { 'Organisation or company': 'Sample partner', 'What they offer': 'Lunch for 300 guests', 'What they ask for': 'Banner at the venue' });
 
+  // VOC corner
+  const voc = async (who, row, supporters = [], reply = null) => {
+    const v = await who.add('voc_items', row);
+    for (const s of supporters) await s.add('voc_support', { item_id: v.id });
+    if (reply) await es.rpc('respond_voc', { p_item: v.id, p_status: reply[0], p_response: reply[1] });
+  };
+  await voc(member, { kind: 'suggestion', title: 'Airport pickup volunteers for new arrivals', body: 'Many new students land at Incheon without a local SIM or a transport card. A list of volunteers per intake would help a lot.' },
+    [rep, tester, test], ['planned', 'Good idea. We will open a volunteer list before the March intake and announce it in Notices.']);
+  await voc(tester, { kind: 'problem', title: 'Event reminders arrive too late', body: 'The reminder for the last meet-up reached me the same morning. A reminder two days before would be more useful.' }, [member, rep]);
+  await voc(rep, { kind: 'question', title: 'Can alumni who moved abroad stay in the groups?', body: 'Several alumni asked whether they can remain in the city groups after leaving Korea.' }, [],
+    ['done', 'Yes. Alumni are welcome to stay in the community groups; representative roles are for members currently in Korea.']);
+  await voc(member, { kind: 'praise', title: 'Thank you for the orientation session', body: 'The banking and housing walkthrough saved me days. Thanks to everyone who organised it.' }, [tester, rep, vp]);
+  await voc(tester, { kind: 'suggestion', title: 'A mentor for first-semester students', body: 'Pair each new student with a senior from the same university for the first semester.', is_private: true });
+
   console.log('Sample data created.');
 }
