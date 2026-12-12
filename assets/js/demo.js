@@ -23,7 +23,7 @@ const onTeam = (teamId) => db.team_members.some((m) => m.team_id === teamId && m
 const find = (table, id) => db[table].find((r) => r.id === id);
 // The Embassy's login is read-only and sees team work too, as in the database.
 const observer = () => me().status === 'active' && me().level === 'embassy';
-const READ_ONLY = 'This account is read-only: it can look at everything it is shown, but cannot change anything.';
+const READ_ONLY = 'This account can view what it is shown, but cannot make changes.';
 const SECTION = { posts: 'notices', discussions: 'discussions', decisions: 'decisions', votes: 'decisions', requests: 'approvals', request_actions: 'approvals',
   meetings: 'meetings', meeting_actions: 'meetings', forms: 'forms', form_responses: 'forms', form_respondents: 'forms', documents: 'documents', document_versions: 'documents',
   events: 'calendar', event_rsvps: 'calendar', programs: 'programs', program_items: 'programs', program_resources: 'programs', milestones: 'milestones',
@@ -42,6 +42,8 @@ function shift(value, days) {
 }
 
 export const demoLoaded = () => Boolean(db);
+// Sample accounts have no uploaded photos; a few carry a picture that ships with the site.
+export const samplePhoto = (id) => { const p = db && db.profiles.find((r) => r.id === id); return (p && p.photo_file) || null; };
 export function unloadDemo() { db = null; }
 
 // Fetches the sample and puts the signed-in member into it in place of the
