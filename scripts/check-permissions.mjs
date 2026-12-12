@@ -56,7 +56,8 @@ const foreign = (await owner.get(`discussions?select=id&created_by=neq.${member.
 
 console.log('\nVisitors (not signed in)');
 for (const t of ['profiles?select=id', 'discussions?select=id', 'decisions?select=id', 'requests?select=id', 'finance_entries?select=id', 'audit_log?select=id',
-  'teams?select=id', 'organisations?select=id', 'org_positions?select=id', 'comments?select=id', 'mous?select=id', 'groups?select=id', 'sns_posts?select=id', 'workflows?select=id', 'votes?select=voter_id'])
+  'teams?select=id', 'organisations?select=id', 'org_positions?select=id', 'comments?select=id', 'mous?select=id', 'groups?select=id', 'sns_posts?select=id', 'workflows?select=id', 'votes?select=voter_id',
+  'voc_items?select=id', 'voc_support?select=item_id', 'portal_settings?select=id'])
   await denied(`cannot read ${t.split('?')[0]}`, () => anon.get(t));
 await allowed('see only published public posts', () => anon.get('posts?select=status,audience'), (r) => r.length > 0 && r.every((p) => p.status === 'published' && p.audience === 'public'));
 await allowed('see only scheduled public events', () => anon.get('events?select=status,audience'), (r) => r.every((e) => ['scheduled', 'completed'].includes(e.status) && e.audience === 'public'));
@@ -130,6 +131,59 @@ await allowed('can grant and remove Superadmin', async () => {
 });
 await denied('cannot be demoted, even by themselves', () => owner.rpc('set_member_level', { p_member: owner.id, p_level: 'member' }));
 await allowed('there is exactly one owner', () => owner.get('profiles?select=id&is_owner=eq.true'), (r) => r.length === 1 && r[0].id === owner.id);
+
+console.log('\nDemo settings and preferences');
+await allowed('a member can read the Demo settings', () => member.get('portal_settings?select=demo_visible,demo_default'), (r) => r.length === 1);
+await denied('a member cannot change the Demo settings', () => member.rpc('set_demo_settings', { p_visible: false, p_default: false }));
+await denied('a member cannot edit the settings row directly', () => member.patch('portal_settings?id=eq.true', { demo_default: false }));
+await allowed('an admin can change the Demo settings', async () => {
+  await test.rpc('set_demo_settings', { p_visible: true, p_default: false });
+  const off = (await member.get('portal_settings?select=demo_default'))[0].demo_default;
+  await test.rpc('set_demo_settings', { p_visible: true, p_default: true });
+  return off;
+}, (off) => off === false);
+await allowed('a member can save their own Demo choice', () => member.patch(`profiles?id=eq.${member.id}&select=id`, { demo_pref: false }), (r) => r.length === 1);
+await denied("a member cannot set another member's Demo choice", () => member.patch(`profiles?id=eq.${rep.id}&select=id`, { demo_pref: false }));
+await member.patch(`profiles?id=eq.${member.id}&select=id`, { demo_pref: null });
+
+console.log('\nVOC corner');
+const priv = (await owner.get('voc_items?select=id,created_by&is_private=eq.true'))[0];
+const openVoc = (await owner.get(`voc_items?select=id,created_by&is_private=eq.false&status=eq.new&created_by=neq.${member.id}`))[0];
+await denied('a member cannot read another member\'s private entry', () => member.get(`voc_items?select=id&id=eq.${priv.id}`));
+await allowed('the Executive Secretary can read private entries', () => es.get(`voc_items?select=id&id=eq.${priv.id}`), (r) => r.length === 1);
+await denied('a waiting applicant cannot read the VOC corner', () => pending.get('voc_items?select=id'));
+await denied('a waiting applicant cannot add an entry', () => pending.post('voc_items', { title: 'x' }));
+await denied('a member cannot reply to an entry', () => member.rpc('respond_voc', { p_item: openVoc.id, p_status: 'done', p_response: 'x' }));
+await denied('a member cannot set the status or reply directly', () => member.patch(`voc_items?id=eq.${openVoc.id}`, { status: 'done' }));
+await denied("a member cannot edit another member's entry", () => member.patch(`voc_items?id=eq.${openVoc.id}`, { title: 'changed' }));
+await denied("a member cannot remove another member's entry", () => member.del(`voc_items?id=eq.${openVoc.id}`));
+await denied('a member cannot add an entry in another name', () => member.post('voc_items', { title: 'x', created_by: rep.id }));
+await denied("a member cannot agree in another member's name", () => member.post('voc_support', { item_id: openVoc.id, profile_id: rep.id }));
+await denied("a member cannot agree with an entry they cannot see", () => member.post('voc_support', { item_id: priv.id }));
+
+console.log('\nPhotos');
+await denied("a member cannot mark a photo on another member's profile", () => member.rpc('set_member_photo', { p_member: rep.id, p_has_photo: true }));
+await denied('a member cannot set the photo field directly', () => member.patch(`profiles?id=eq.${member.id}&select=id`, { photo_at: new Date().toISOString() }));
+await denied('a waiting applicant cannot set a photo', () => pending.rpc('set_member_photo', { p_member: pending.id, p_has_photo: true }));
+const jpeg = Uint8Array.from(atob('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k='), (c) => c.charCodeAt(0));
+const upload = async (who, name, method = 'POST') => {
+  const s = await http('POST', '/auth/v1/token?grant_type=password', null, { email: accounts[who].email, password: accounts[who].password });
+  const res = await fetch(`${API}/storage/v1/object/avatars/${name}`, { method, headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: method === 'DELETE' ? undefined : jpeg });
+  if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 120)}`);
+  return res.json();
+};
+await allowed('a member can upload their own photo', () => upload('member', `${member.id}.jpg`));
+await denied("a member cannot upload a photo over another member's", () => upload('member', `${rep.id}.jpg`));
+await denied('a member cannot upload under any other name', () => upload('member', 'anything.jpg'));
+await denied('a waiting applicant cannot upload a photo', () => upload('pending', `${pending.id}.jpg`));
+await allowed("an admin can replace a member's photo", () => upload('testadmin', `${member.id}.jpg`));
+await denied("a member cannot remove another member's photo", async () => { await upload('rep', `${member.id}.jpg`, 'DELETE'); return [{ removed: true }]; });
+await allowed("an admin can remove a member's photo", async () => { await upload('testadmin', `${member.id}.jpg`, 'DELETE'); await test.rpc('set_member_photo', { p_member: member.id, p_has_photo: false }); });
+await denied('a visitor cannot upload a photo', async () => {
+  const res = await fetch(`${API}/storage/v1/object/avatars/${member.id}.jpg`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'image/jpeg' }, body: jpeg });
+  if (!res.ok) throw new Error(`${res.status} refused`);
+  return [{ uploaded: true }];
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
