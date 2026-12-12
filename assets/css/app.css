@@ -98,7 +98,7 @@
   .menu-btn { display: inline-grid; }
   .hide-sm { display: none; }
 }
-@media (max-width: 520px) { .user-text { display: none; } .top .badge-warn { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; display: block; } .page-actions .btn { flex: 1 1 auto; } .facts { grid-template-columns: minmax(0, 1fr); gap: 0; } .facts dd { margin-bottom: .5rem; } .builder-pair { grid-template-columns: minmax(0, 1fr); } .line-step { padding-right: 1.4rem; } .line-step:not(:last-child)::after { width: .7rem; right: .35rem; } }
+@media (max-width: 520px) { .user-text { display: none; } .page-actions .btn { flex: 1 1 auto; } .facts { grid-template-columns: minmax(0, 1fr); gap: 0; } .facts dd { margin-bottom: .5rem; } .builder-pair { grid-template-columns: minmax(0, 1fr); } .line-step { padding-right: 1.4rem; } .line-step:not(:last-child)::after { width: .7rem; right: .35rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* Page furniture */
@@ -463,10 +463,23 @@ a.tile:hover { border-color: var(--navy); color: inherit; }
 
 /* Access controls */
 .check-inline { display: inline-flex; align-items: center; gap: .45rem; }
-/* Top bar: menu, home page link and notices on the left; the member on the right. */
-.top { justify-content: flex-start; }
+/* Top bar: menu and the way home on the left; the member on the right. */
+.top { justify-content: flex-start; -webkit-backdrop-filter: blur(6px); }
 .top-user { margin-left: auto; }
 .home-link { flex: none; }
+.top-brand { display: none; align-items: center; flex: none; border-radius: 8px; }
+.top-brand .brand-logo { height: 30px; }
+.switch { min-height: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 900px) {
+  .top-brand { display: inline-flex; }
+  .home-link { display: none; }
+  .top-signout span { display: none; }
+}
+@media (max-width: 600px) {
+  .top { gap: .45rem; padding-left: .7rem; padding-right: .7rem; }
+  .top-signout, .top .local-badge { display: none; }
+}
+@media (max-width: 350px) { .switch-label { display: none; } }
 
 /* Phones: each table row becomes a card with the label beside its value. */
 @media (max-width: 700px) {
