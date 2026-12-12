@@ -9,39 +9,58 @@ import {
 // ---------------------------------------------------------------------------
 // Org chart
 // ---------------------------------------------------------------------------
+const TIERS = [
+  ['board', 'Board'], ['vice_president', 'Vice Presidents'], ['executive_secretary', 'Executive Secretaries'],
+  ['university_representative', 'University representatives'], ['regional_representative', 'Regional representatives'],
+];
+
 export async function orgchart(el) {
   const rows = await q(sb.from('org_positions').select('*').order('sort').order('title'));
   const redraw = () => orgchart(el);
   const holder = (p) => (p.holder_profile_id && person(p.holder_profile_id) ? person(p.holder_profile_id).full_name
     : p.holder_org_id && org(p.holder_org_id) ? org(p.holder_org_id).name : p.holder_name);
-  const edit = (p, parentId) => formModal({ title: p ? 'Edit position' : 'Add a position',
-    fields: [{ name: 'title', label: 'Position', required: true, value: p && p.title },
-      { name: 'parent_id', label: 'Reports to', type: 'select', nullable: true, options: options(rows.filter((r) => !p || r.id !== p.id), (r) => r.title, 'Top of the chart'), value: p ? p.parent_id : parentId },
-      { name: 'holder_profile_id', label: 'Held by a member', type: 'select', nullable: true, options: peopleOptions('Nobody'), value: p && p.holder_profile_id },
-      { name: 'holder_org_id', label: 'Or held by an organisation', type: 'select', nullable: true, options: options(state.orgs, (o) => o.name, 'None'), value: p && p.holder_org_id },
-      { name: 'holder_name', label: 'Or a name, for someone without an account', value: p && p.holder_name },
-      { name: 'note', label: 'Note', value: p && p.note, placeholder: 'Advisory, Acting, Term 2026–27' },
-      { name: 'sort', label: 'Order among siblings', type: 'number', value: p ? p.sort : 1, required: true }],
-    onSubmit: async (v) => { await q(p ? sb.from('org_positions').update(v).eq('id', p.id) : sb.from('org_positions').insert(v)); redraw(); } });
-  const node = (p) => {
-    const kids = rows.filter((r) => r.parent_id === p.id);
-    const name = holder(p);
-    return h('li', null,
-      h('div', { class: `org-node${name ? '' : ' is-vacant'}` },
-        h('span', { class: 'org-title' }, p.title),
-        h('strong', { class: 'org-holder' }, name || 'Vacant'),
-        p.note ? h('span', { class: 'org-note' }, p.note) : null,
-        isAdmin() ? h('div', { class: 'org-tools' },
-          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Add a position under ${p.title}`, onclick: () => edit(null, p.id) }, icon('plus', 15)),
-          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${p.title}`, onclick: () => edit(p) }, icon('pencil', 15)),
-          h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove ${p.title}`, onclick: () => confirmAction(`Remove “${p.title}”?`, kids.length ? 'The positions under it are removed too.' : 'This cannot be undone.', 'Remove',
-            async () => { await q(sb.from('org_positions').delete().eq('id', p.id)); redraw(); }) }, icon('trash', 15))) : null),
-      kids.length ? h('ul', null, kids.map(node)) : null);
+  const isRep = (tier) => tier.endsWith('_representative');
+  const edit = (p, tier) => {
+    const t = p ? p.tier : tier || 'board';
+    formModal({ title: p ? 'Edit position' : 'Add to the org chart',
+      fields: [{ name: 'tier', label: 'Where it sits', type: 'select', required: true, options: TIERS, value: t },
+        { name: 'title', label: 'Position, university or place', required: true, value: p && p.title, hint: 'For example President, Vice President (Academics), a university name, or a city or region.' },
+        { name: 'holder_profile_id', label: 'Held by a member', type: 'select', nullable: true, options: peopleOptions('Nobody'), value: p && p.holder_profile_id },
+        { name: 'holder_org_id', label: 'Or held by an organisation', type: 'select', nullable: true, options: options(state.orgs, (o) => o.name, 'None'), value: p && p.holder_org_id },
+        { name: 'holder_name', label: 'Or a name, for someone without an account', value: p && p.holder_name },
+        { name: 'note', label: 'Note', value: p && p.note, placeholder: 'Advisory member, Acting, Term 2026–27' },
+        { name: 'sort', label: 'Order within its row', type: 'number', value: p ? p.sort : rows.filter((r) => r.tier === t).length + 1, required: true }],
+      onSubmit: async (v) => { await q(p ? sb.from('org_positions').update(v).eq('id', p.id) : sb.from('org_positions').insert(v)); redraw(); } });
   };
-  const roots = rows.filter((r) => !r.parent_id || !rows.some((x) => x.id === r.parent_id));
-  page(el, { title: 'Org chart', lead: isAdmin() ? 'Who holds which office. Add, move or rename positions as the organisation changes.' : 'Who holds which office.',
-    actions: [isAdmin() ? btn('Add a position', () => edit(), 'primary', 'plus') : null] },
-  roots.length ? h('div', { class: 'org-scroll', tabindex: '0', role: 'region', 'aria-label': 'Org chart' }, h('ul', { class: 'org' }, roots.map(node))) : empty('The org chart is empty.'));
+  const tools = (p) => (isAdmin() ? h('span', { class: 'org-tools' },
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Edit ${p.title}`, onclick: () => edit(p) }, icon('pencil', 15)),
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove ${p.title}`, onclick: () => confirmAction(`Remove “${p.title}”?`, 'This cannot be undone.', 'Remove',
+      async () => { await q(sb.from('org_positions').delete().eq('id', p.id)); redraw(); }) }, icon('trash', 15))) : null);
+  const adder = (tier, label) => (isAdmin() ? h('button', { type: 'button', class: 'btn btn-ghost org-add', onclick: () => edit(null, tier) }, icon('plus', 15), label) : null);
+  const node = (p) => {
+    const name = holder(p);
+    return h('div', { class: `org-node${name ? '' : ' is-vacant'}` }, h('span', { class: 'org-title' }, p.title), h('strong', { class: 'org-holder' }, name || 'Vacant'),
+      p.note ? h('span', { class: 'org-note' }, p.note) : null, tools(p));
+  };
+  const of = (tier) => rows.filter((r) => r.tier === tier);
+  const board = of('board');
+  const tierRow = (tier, label, addLabel) => [h('div', { class: 'org-link', 'aria-hidden': 'true' }),
+    h('section', { class: 'org-tier', 'aria-label': label }, h('h2', { class: 'org-label' }, label),
+      h('div', { class: 'org-row' }, of(tier).length ? of(tier).map(node) : h('p', { class: 'muted' }, 'Nobody listed yet.')), adder(tier, addLabel))];
+  const repList = (tier, label, addLabel) => h('div', null, h('h3', null, label),
+    of(tier).length ? h('ul', { class: 'org-reps-list' }, of(tier).map((p) => h('li', null, h('span', { class: 'org-area' }, p.title),
+      h('span', { class: holder(p) ? 'org-rep' : 'org-rep muted' }, holder(p) || 'Vacant', p.note ? ` · ${p.note}` : ''), tools(p))))
+      : h('p', { class: 'muted' }, 'Nobody listed yet.'), adder(tier, addLabel));
+  page(el, { title: 'Org chart', lead: isAdmin() ? 'Who holds which office. Add, rename or reassign positions as the organisation changes.' : 'Who holds which office.' },
+    h('div', { class: 'org' },
+      h('div', { class: `org-board-wrap${board.length === 2 ? ' is-pair' : ''}` },
+        h('section', { class: 'org-board', 'aria-label': 'Board' }, h('h2', { class: 'org-label' }, 'Board'), h('div', { class: 'org-row' }, board.map(node)), adder('board', 'Add to the Board'))),
+      tierRow('vice_president', 'Vice Presidents', 'Add a Vice President'),
+      tierRow('executive_secretary', 'Executive Secretaries', 'Add an Executive Secretary'),
+      h('div', { class: 'org-link', 'aria-hidden': 'true' }),
+      h('section', { class: 'org-reps', 'aria-label': 'Representatives' }, h('h2', { class: 'org-label' }, 'Representatives'),
+        h('p', { class: 'muted org-reps-lead' }, 'University and regional representatives serve the whole organisation.'),
+        h('div', { class: 'org-reps-grid' }, repList('university_representative', 'By university', 'Add a university'), repList('regional_representative', 'By place', 'Add a place')))));
 }
 
 // ---------------------------------------------------------------------------
