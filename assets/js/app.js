@@ -1,0 +1,226 @@
+// ISRK portal — sign-in, page shell, navigation and the dashboard.
+// Copyright (c) Ayush Patel. All rights reserved.
+import {
+  cfg, configured, sb, q, state, h, clear, icon, page, section, card, btn, badge, statusBadge, levelBadge, empty, meta, avatar,
+  toast, go, loadMe, loadDirectory, myRank, isAdmin, levelOf, fmtDateTime, fmtDate, ago, personName,
+} from './core.js';
+import { discussions, decisions } from './views-talk.js';
+import { approvals, loadRequests, waitingForMe } from './views-work.js';
+import { notices, mous, calendar, milestones, finance, social, groups } from './views-ops.js';
+import { orgchart, teams, members, organisations, admin, editProfile } from './views-org.js';
+
+const root = document.getElementById('app');
+const NAV = [
+  ['Overview', [['dashboard', 'Dashboard', 'home'], ['notices', 'Notices', 'megaphone']]],
+  ['Work together', [['discussions', 'Discussions', 'chat'], ['decisions', 'Decisions & votes', 'vote'], ['approvals', 'Approvals', 'stamp']]],
+  ['Plan', [['calendar', 'Calendar', 'calendar'], ['milestones', 'Milestones', 'flag'], ['finance', 'Finance', 'wallet']]],
+  ['Outreach', [['social', 'Social media', 'share'], ['groups', 'Groups', 'users'], ['mous', 'MoUs', 'file']]],
+  ['Organisation', [['orgchart', 'Org chart', 'tree'], ['teams', 'Teams', 'team'], ['members', 'Members', 'idcard'], ['organisations', 'Organisations', 'building']]],
+  ['Administration', [['admin', 'Admin', 'shield', () => isAdmin()]]],
+];
+const VIEWS = { dashboard, notices, discussions, decisions, approvals, calendar, milestones, finance, social, groups, mous, orgchart, teams, members, organisations, admin };
+
+// ---------------------------------------------------------------------------
+// Signed-out screens
+// ---------------------------------------------------------------------------
+const brand = () => h('a', { class: 'brand', href: `${cfg.base}/` }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ISRK'),
+  h('span', { class: 'brand-text' }, h('strong', null, 'ISRK Portal'), h('small', null, 'Indian Students & Researchers in Korea')));
+const supportLine = () => h('p', { class: 'auth-foot' }, `Owner: ${cfg.support.name} · Supported by ${cfg.supporter.name} · `,
+  h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email));
+
+function authScreen(title, lead, ...body) {
+  document.body.className = 'is-auth';
+  clear(root).append(h('main', { class: 'auth' }, brand(), h('div', { class: 'auth-card' }, h('h1', null, title), lead ? h('p', { class: 'lead' }, lead) : null, body), supportLine()));
+  document.title = `${title} · ISRK Portal`;
+}
+function authForm(fields, label, onSubmit) {
+  const error = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const button = h('button', { type: 'submit', class: 'btn btn-primary btn-block' }, label);
+  const inputs = {};
+  return h('form', { class: 'form', onsubmit: async (e) => {
+    e.preventDefault(); button.disabled = true; error.hidden = true;
+    try { await onSubmit(Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]))); } catch (err) { error.textContent = err.message; error.hidden = false; } finally { button.disabled = false; }
+  } }, fields.map(([name, text, type, autocomplete, required = true]) => {
+    inputs[name] = h('input', { id: `a-${name}`, type, autocomplete, required, minlength: type === 'password' && autocomplete === 'new-password' ? 8 : null });
+    return h('div', { class: 'field' }, h('label', { for: `a-${name}` }, text), inputs[name]);
+  }), error, button);
+}
+const unwrap = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+
+function signIn() {
+  authScreen('Sign in', 'For members of Indian Students & Researchers in Korea.',
+    authForm([['email', 'Email', 'email', 'username'], ['password', 'Password', 'password', 'current-password']], 'Sign in',
+      async (v) => { unwrap(await sb.auth.signInWithPassword(v)); }),
+    h('p', { class: 'auth-links' }, h('a', { href: '#/join' }, 'Create an account'), h('a', { href: '#/reset' }, 'Forgot password?')));
+}
+function join() {
+  authScreen('Create an account', 'An admin approves each new account before it can be used.',
+    authForm([['full_name', 'Full name', 'text', 'name'], ['affiliation', 'University or organisation', 'text', 'organization'], ['city', 'City in Korea', 'text', 'address-level2', false],
+      ['email', 'Email', 'email', 'username'], ['password', 'Password (8 characters or more)', 'password', 'new-password']], 'Create account',
+    async ({ email, password, ...data }) => {
+      const res = unwrap(await sb.auth.signUp({ email, password, options: { data, emailRedirectTo: `${location.origin}${cfg.base}/app/` } }));
+      if (!res.session) authScreen('Check your email', `We sent a confirmation link to ${email}. Open it to finish creating your account.`, h('p', { class: 'auth-links' }, h('a', { href: '#/' }, 'Back to sign in')));
+    }),
+    h('p', { class: 'auth-links' }, h('a', { href: '#/' }, 'I already have an account')));
+}
+function reset() {
+  authScreen('Reset your password', 'We will email you a link to choose a new one.',
+    authForm([['email', 'Email', 'email', 'username']], 'Send link', async ({ email }) => {
+      unwrap(await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${cfg.base}/app/` }));
+      authScreen('Check your email', `If ${email} has an account, a reset link is on its way.`, h('p', { class: 'auth-links' }, h('a', { href: '#/' }, 'Back to sign in')));
+    }),
+    h('p', { class: 'auth-links' }, h('a', { href: '#/' }, 'Back to sign in')));
+}
+function newPassword() {
+  authScreen('Choose a new password', null, authForm([['password', 'New password (8 characters or more)', 'password', 'new-password']], 'Save password',
+    async ({ password }) => { unwrap(await sb.auth.updateUser({ password })); recovering = false; toast('Password changed.'); go('dashboard'); start(); }));
+}
+function waitingRoom() {
+  const suspended = state.me && state.me.status === 'suspended';
+  authScreen(suspended ? 'Account suspended' : 'Waiting for approval',
+    suspended ? 'Your access has been paused. Contact the support address below if you think this is a mistake.'
+      : 'Thank you for joining. An admin will approve your account shortly, and you can then sign in as usual.',
+    h('p', { class: 'auth-links' }, h('button', { type: 'button', class: 'btn', onclick: () => sb.auth.signOut() }, 'Sign out'),
+      suspended ? null : h('button', { type: 'button', class: 'btn btn-primary', onclick: start }, 'Check again')));
+}
+
+// ---------------------------------------------------------------------------
+// Signed-in shell
+// ---------------------------------------------------------------------------
+let main;
+function shell() {
+  document.body.className = 'is-app';
+  const me = state.me;
+  const nav = h('nav', { class: 'side-nav', 'aria-label': 'Portal sections' }, NAV.map(([group, items]) => {
+    const visible = items.filter((i) => !i[3] || i[3]());
+    return visible.length ? h('div', { class: 'nav-group' }, h('p', { class: 'nav-title' }, group),
+      visible.map(([key, label, ic]) => h('a', { class: 'nav-link', href: `#/${key}`, 'data-key': key }, icon(ic), h('span', null, label), h('span', { class: 'count', 'data-count': key, hidden: true })))) : null;
+  }));
+  const side = h('aside', { class: 'side', id: 'side' }, brand(), nav);
+  const toggle = h('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'Menu', 'aria-controls': 'side', 'aria-expanded': 'false',
+    onclick: () => { const open = document.body.classList.toggle('nav-open'); toggle.setAttribute('aria-expanded', String(open)); } }, icon('menu', 22));
+  main = h('main', { class: 'main', id: 'main', tabindex: '-1' });
+  clear(root).append(
+    h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); main.focus(); } }, 'Skip to content'),
+    side,
+    h('div', { class: 'scrim', onclick: () => { document.body.classList.remove('nav-open'); toggle.setAttribute('aria-expanded', 'false'); } }),
+    h('div', { class: 'frame' },
+      h('header', { class: 'top' }, toggle,
+        cfg.env === 'local' ? h('span', { class: 'badge badge-warn' }, 'Local preview · sample data') : h('span'),
+        h('div', { class: 'top-user' },
+          h('button', { type: 'button', class: 'user-btn', title: 'Edit my profile', onclick: () => editProfile(() => { shell(); route(); }) }, avatar(me.full_name),
+            h('span', { class: 'user-text' }, h('strong', null, me.full_name || 'Member'), h('small', null, me.is_owner ? 'Owner · Superadmin' : levelOf(me.level).label))),
+          h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Sign out', onclick: () => sb.auth.signOut() }, icon('logout', 16), h('span', { class: 'hide-sm' }, 'Sign out')))),
+      main,
+      h('footer', { class: 'foot' },
+        h('p', { class: 'foot-row' },
+          h('span', null, h('span', { class: 'foot-key' }, 'Owner & Superadmin'), h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.name)),
+          h('span', null, h('span', { class: 'foot-key' }, 'Supported by'), h('a', { class: 'supporter', href: cfg.supporter.url, target: '_blank', rel: 'noopener' },
+            h('img', { src: `${cfg.base}${cfg.supporter.logo}`, alt: '', width: 47, height: 24 }), cfg.supporter.name)),
+          h('span', null, h('span', { class: 'foot-key' }, 'Support'), h('a', { href: `mailto:${cfg.support.email}` }, cfg.support.email), ' · ',
+            h('a', { href: cfg.support.website, target: '_blank', rel: 'noopener' }, cfg.support.website.replace(/^https?:\/\/|\/$/g, '')))),
+        h('p', null, `© ${new Date().getFullYear()} ${cfg.support.name}. All rights reserved. Designed & developed by ${cfg.support.name}.`))));
+}
+
+async function refreshCounts() {
+  try {
+    const requests = await loadRequests();
+    const set = (key, n) => { const el = root.querySelector(`[data-count="${key}"]`); if (el) { el.textContent = n; el.hidden = !n; } };
+    set('approvals', requests.filter(waitingForMe).length + (isAdmin() ? state.workflows.filter((w) => w.status === 'proposed').length : 0));
+    if (isAdmin()) set('admin', [...state.people.values()].filter((p) => p.status === 'pending').length);
+  } catch (e) { /* counts are a convenience */ }
+}
+
+async function route() {
+  if (!main) return;
+  const [key = 'dashboard', id, sub] = location.hash.replace(/^#\/?/, '').split('/');
+  const view = VIEWS[key] || VIEWS.dashboard;
+  root.querySelectorAll('.nav-link').forEach((a) => { const on = a.dataset.key === (VIEWS[key] ? key : 'dashboard'); a.classList.toggle('is-active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.body.classList.remove('nav-open');
+  main.setAttribute('aria-busy', 'true');
+  try { await view(main, id || null, sub || null); } catch (e) { page(main, { title: 'Something went wrong' }, empty(e.message, btn('Try again', route, 'primary'))); }
+  main.removeAttribute('aria-busy');
+  window.scrollTo(0, 0);
+  refreshCounts();
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+async function dashboard(el) {
+  const me = state.me;
+  const now = new Date().toISOString();
+  const [requests, events, votes, posts, goals] = await Promise.all([
+    loadRequests(),
+    q(sb.from('events').select('id,title,starts_at,location,status').eq('status', 'scheduled').gte('starts_at', now).order('starts_at').limit(5)),
+    q(sb.from('decisions').select('id,title,closes_at,kind,status').eq('status', 'open').eq('kind', 'vote').order('closes_at')),
+    q(sb.from('posts').select('id,title,published_at,created_by,body').eq('status', 'published').order('published_at', { ascending: false }).limit(3)),
+    q(sb.from('milestones').select('id,title,due_on,status,progress').neq('status', 'done').order('due_on').limit(4)),
+  ]);
+  const waiting = requests.filter(waitingForMe);
+  const mine = requests.filter((r) => r.created_by === me.id && r.status === 'pending');
+  const openVotes = votes.filter((v) => !v.closes_at || v.closes_at > now);
+  const proposed = isAdmin() ? state.workflows.filter((w) => w.status === 'proposed') : [];
+  const joining = isAdmin() ? [...state.people.values()].filter((p) => p.status === 'pending') : [];
+  const tile = (label, value, href, note) => h('a', { class: 'tile', href }, h('span', { class: 'tile-label' }, label), h('strong', { class: 'tile-value' }, value), h('span', { class: 'tile-note' }, note));
+  const todo = [
+    ...waiting.map((r) => h('a', { class: 'list-item', href: `#/approvals/${r.id}` }, h('div', null, h('h3', null, r.title), meta(r.workflow_name, `from ${personName(r.created_by)}`, ago(r.created_at))), badge('Approve', 'warn'))),
+    ...proposed.map((w) => h('a', { class: 'list-item', href: '#/approvals//types' }, h('div', null, h('h3', null, w.name), meta('New request type', `proposed by ${personName(w.proposed_by)}`)), badge('Register', 'warn'))),
+    ...joining.map((p) => h('a', { class: 'list-item', href: '#/admin//waiting' }, h('div', null, h('h3', null, p.full_name || 'New member'), meta('Wants to join', p.affiliation)), badge('Approve', 'warn'))),
+  ];
+  page(el, { title: `Welcome, ${(me.full_name || 'member').split(' ')[0]}`, lead: h('span', { class: 'tags' }, 'You are signed in as', levelBadge(me)) },
+    h('div', { class: 'tiles' },
+      tile('Waiting for you', waiting.length + proposed.length + joining.length, '#/approvals', 'Approvals and registrations'),
+      tile('Your open requests', mine.length, '#/approvals//raised', 'Moving along their approval lines'),
+      tile('Open votes', openVotes.length, '#/decisions', 'Have your say'),
+      tile('Upcoming events', events.length, '#/calendar', events[0] ? `Next: ${fmtDate(events[0].starts_at)}` : 'Nothing scheduled')),
+    h('div', { class: 'dash' },
+      section('Needs your attention', todo.length ? h('div', { class: 'list' }, todo) : empty('You are all caught up.')),
+      section('Coming up', events.length ? h('div', { class: 'list' }, events.map((e) => h('a', { class: 'list-item', href: `#/calendar/${e.id}` }, h('div', null, h('h3', null, e.title), meta(fmtDateTime(e.starts_at), e.location)))))
+        : empty('No events are scheduled.')),
+      section('Open votes', openVotes.length ? h('div', { class: 'list' }, openVotes.map((v) => h('a', { class: 'list-item', href: `#/decisions/${v.id}` }, h('div', null, h('h3', null, v.title), meta(v.closes_at ? `Closes ${fmtDateTime(v.closes_at)}` : 'No closing date')))))
+        : empty('Nothing is open for a vote.')),
+      section('Milestones in progress', goals.length ? h('div', { class: 'list' }, goals.map((g) => h('a', { class: 'list-item', href: '#/milestones' }, h('div', { class: 'grow' }, h('h3', null, g.title),
+        h('div', { class: 'progress', role: 'img', 'aria-label': `${g.progress}% complete` }, h('span', { style: `width:${g.progress}%` })), meta(g.due_on ? `Due ${fmtDate(g.due_on)}` : null, `${g.progress}%`)), statusBadge(g.status))))
+        : empty('No milestones are under way.'))),
+    section('Latest notices', posts.length ? h('div', { class: 'grid grid-3' }, posts.map((p) => card(null, h('h3', null, h('a', { href: '#/notices' }, p.title)), meta(personName(p.created_by), fmtDate(p.published_at)),
+      h('p', { class: 'clamp' }, p.body)))) : empty('Nothing has been published yet.')));
+}
+
+// ---------------------------------------------------------------------------
+// Start-up
+// ---------------------------------------------------------------------------
+let recovering = false;
+let started = null;
+async function start() {
+  if (recovering) return newPassword();
+  if (!state.session) {
+    main = null; started = null;
+    const key = location.hash.replace(/^#\/?/, '').split('/')[0];
+    return key === 'join' ? join() : key === 'reset' ? reset() : signIn();
+  }
+  try {
+    await loadMe();
+    if (!state.me || state.me.status !== 'active') { main = null; started = null; return waitingRoom(); }
+    await loadDirectory();
+  } catch (e) {
+    return authScreen('The portal could not be reached', e.message, h('p', { class: 'auth-links' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: start }, 'Try again')));
+  }
+  if (started !== state.session.user.id) { started = state.session.user.id; shell(); }
+  if (['', '#/', '#/join', '#/reset'].includes(location.hash) || location.hash.startsWith('#access_token')) history.replaceState(null, '', '#/dashboard');
+  route();
+}
+
+if (!configured) {
+  authScreen('The portal is being set up', 'Sign-in opens as soon as the member database is connected. Please check back soon.',
+    h('p', { class: 'auth-links' }, h('a', { class: 'btn', href: `${cfg.base}/` }, 'Back to the ISRK portal home')));
+} else {
+  window.addEventListener('hashchange', () => (state.session && main ? route() : start()));
+  sb.auth.onAuthStateChange((event, session) => {
+    const changed = (session && session.user.id) !== (state.session && state.session.user.id);
+    state.session = session;
+    if (event === 'PASSWORD_RECOVERY') recovering = true;
+    // Never call the data client from inside this callback: defer to the next tick.
+    if (changed || event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY') setTimeout(start, 0);
+  });
+}
